@@ -35,6 +35,12 @@ private const val SYNTH_GLIDE = 0.08
 private const val SYNTH_AMPLITUDE = 0.5
 
 const val BINAURAL_ID = "binaural"
+const val BINAURAL_CARRIER_MIN_HZ = 100f
+const val BINAURAL_CARRIER_MAX_HZ = 500f
+const val BINAURAL_BEAT_MIN_HZ = 1f
+const val BINAURAL_BEAT_MAX_HZ = 40f
+const val BINAURAL_DEFAULT_CARRIER_HZ = 216f
+const val BINAURAL_DEFAULT_BEAT_HZ = 10f
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AudioEngine(private val context: Context) {
@@ -60,10 +66,10 @@ class AudioEngine(private val context: Context) {
     private var warmth: Float = 0f
 
     @Volatile
-    private var carrierHz: Float = 216f
+    private var carrierHz: Float = BINAURAL_DEFAULT_CARRIER_HZ
 
     @Volatile
-    private var beatHz: Float = 10f
+    private var beatHz: Float = BINAURAL_DEFAULT_BEAT_HZ
 
     @Volatile
     private var fadeMillis: Long = 0L
@@ -263,9 +269,11 @@ class AudioEngine(private val context: Context) {
         timerFadeMillis = ms.coerceIn(0L, MAX_FADE_MILLIS)
     }
 
+    fun binauralHz(): Pair<Float, Float> = carrierHz to beatHz
+
     fun setBinaural(carrierHz: Float, beatHz: Float) {
-        this.carrierHz = carrierHz.coerceIn(20f, 1500f)
-        this.beatHz = beatHz.coerceIn(0f, 50f)
+        this.carrierHz = carrierHz.coerceIn(BINAURAL_CARRIER_MIN_HZ, BINAURAL_CARRIER_MAX_HZ)
+        this.beatHz = beatHz.coerceIn(BINAURAL_BEAT_MIN_HZ, BINAURAL_BEAT_MAX_HZ)
     }
 
     fun startBinaural(volume: Float = 1f) {

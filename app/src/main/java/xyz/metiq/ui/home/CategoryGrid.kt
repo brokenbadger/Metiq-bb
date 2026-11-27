@@ -68,7 +68,7 @@ internal enum class SoundCategory(
 internal fun SoundCategory.soundIds(): Set<String> = when (this) {
     SoundCategory.NOISE -> NOISE_IDS
     SoundCategory.AMBIENT -> AMBIENT_IDS
-    SoundCategory.BINAURAL -> BINAURAL_BAND_IDS
+    SoundCategory.BINAURAL -> BINAURAL_BAND_IDS + BINAURAL_CUSTOM_ID
 }
 
 @Composable

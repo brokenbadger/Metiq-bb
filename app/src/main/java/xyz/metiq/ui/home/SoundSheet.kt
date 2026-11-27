@@ -520,6 +520,73 @@ private fun LevelSlider(
     }
 }
 
+@Composable
+internal fun FractionSlider(
+    label: String,
+    value: Float,
+    fillColor: Color,
+    thumbColor: Color,
+    onValue: (Float) -> Unit,
+    onValueSettled: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalMetiqColors.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val fraction = value.coerceIn(0f, 1f)
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(SLIDER_THUMB_SIZE)
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                setProgress { target ->
+                    onValue(target.coerceIn(0f, 1f))
+                    onValueSettled()
+                    true
+                }
+            }
+            .pointerInput(rtl) {
+                detectTapGestures { offset ->
+                    onValue(levelAt(offset.x, size.width.toFloat(), SLIDER_THUMB_SIZE.toPx() / 2f, rtl))
+                    onValueSettled()
+                }
+            }
+            .pointerInput(rtl) {
+                detectHorizontalDragGestures(
+                    onDragEnd = onValueSettled,
+                    onDragCancel = onValueSettled,
+                ) { change, _ ->
+                    change.consume()
+                    onValue(levelAt(change.position.x, size.width.toFloat(), SLIDER_THUMB_SIZE.toPx() / 2f, rtl))
+                }
+            },
+    ) {
+        val trackH = SLIDER_TRACK_HEIGHT.toPx()
+        val cy = size.height / 2f
+        val corner = CornerRadius(trackH / 2f, trackH / 2f)
+        drawRoundRect(
+            color = tokens.subtleFill,
+            topLeft = Offset(0f, cy - trackH / 2f),
+            size = Size(size.width, trackH),
+            cornerRadius = corner,
+        )
+        val r = SLIDER_THUMB_SIZE.toPx() / 2f
+        val ltrX = r + fraction * (size.width - 2f * r)
+        val cx = if (rtl) size.width - ltrX else ltrX
+        drawRoundRect(
+            color = fillColor,
+            topLeft = Offset(if (rtl) cx else 0f, cy - trackH / 2f),
+            size = Size(if (rtl) size.width - cx else cx, trackH),
+            cornerRadius = corner,
+        )
+        val thumbRadius = r - SLIDER_THUMB_BORDER.toPx()
+        if (thumbRadius > 0f) {
+            drawCircle(color = thumbColor, radius = thumbRadius, center = Offset(cx, cy))
+        }
+    }
+}
+
 private fun levelAt(x: Float, width: Float, thumbRadius: Float, rtl: Boolean): Float {
     val ltr = ((x - thumbRadius) / (width - 2f * thumbRadius)).coerceIn(0f, 1f)
     return if (rtl) 1f - ltr else ltr

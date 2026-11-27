@@ -23,6 +23,13 @@
     <string name="binaural_alpha_feel">Relaxamento</string>
     <string name="binaural_beta_feel">Concentração</string>
     <string name="binaural_gamma_feel">Atenção</string>
+    <string name="binaural_carrier">Portadora</string>
+    <string name="binaural_beat">Batimento</string>
+    <string name="binaural_carrier_value">%1$.0f Hz</string>
+    <string name="binaural_beat_value">%1$.1f Hz</string>
+    <string name="binaural_ears">Esquerda %1$.0f Hz · Direita %2$.1f Hz</string>
+    <string name="binaural_custom">Personalizado</string>
+    <string name="binaural_custom_label">Binaural %1$.1f Hz</string>
 
     <string name="color_pink">Rosa</string>
     <string name="color_brown">Marrom</string>
@@ -78,11 +85,11 @@
     <string name="settings_timer_save">Salvar predefinições</string>
 
     <string name="settings_section_support">Apoio</string>
-    <string name="settings_rate_label">Avalie o Metiq em %1$s</string>
-    <string name="settings_donate_description">Metiq é grátis para sempre. Uma pequena gorjeta ajuda a mantê-lo assim.</string>
-    <string name="settings_donate_label">Apoie o Metiq</string>
+    <string name="settings_rate_label">Avalie o BBaAN em %1$s</string>
+    <string name="settings_donate_description">BBaAN é grátis para sempre. Uma pequena gorjeta ajuda a mantê-lo assim.</string>
+    <string name="settings_donate_label">Apoie o BBaAN</string>
 
-    <string name="rate_prompt_title">Curtindo o Metiq?</string>
+    <string name="rate_prompt_title">Curtindo o BBaAN?</string>
     <string name="rate_prompt_message">Avalie em %1$s ou doe para manter o app grátis.</string>
     <string name="rate_prompt_cta">Avaliar</string>
     <string name="rate_prompt_feedback_cta">Opinião</string>
@@ -91,9 +98,11 @@
 
     <string name="settings_section_about">Sobre</string>
     <string name="settings_about_version">Versão</string>
+    <string name="settings_about_fork_label">Fork do Metiq</string>
+    <string name="settings_about_fork_description">Versão modificada do Metiq, GPL-3.0 ou posterior. Toque para abrir o código original.</string>
     <string name="settings_about_open_licenses">Licenças de código aberto</string>
     <string name="licenses_title">Licenças de código aberto</string>
-    <string name="licenses_intro">Metiq é construído com o trabalho de outros. As suas licenças seguem.</string>
+    <string name="licenses_intro">BBaAN é construído com o trabalho de outros. As suas licenças seguem.</string>
 
     <string name="mix_cabin">Cabana aconchegante</string>
     <string name="mix_beach">Praia tropical</string>
@@ -117,7 +126,7 @@
     <string name="mix_panel_open_cd">Abrir mistura</string>
     <string name="sheet_title_ambient">Sons ambientes</string>
     <string name="sheet_count_in_mix">%1$d de %2$d na sua mistura</string>
-    <string name="sheet_binaural_single">Você só pode escolher um.</string>
+    <string name="sheet_binaural_single">Um só tom. As faixas definem o batimento.</string>
     <string name="sheet_close_cd">Fechar</string>
     <string name="mix_now_playing">Sua mistura</string>
     <string name="mix_panel_pause_cd">Pausar</string>

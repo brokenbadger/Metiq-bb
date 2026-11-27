@@ -1,5 +1,8 @@
 package xyz.metiq.ui
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Canvas
@@ -70,7 +73,6 @@ import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import xyz.metiq.BuildConfig
 import xyz.metiq.DEFAULT_SETTINGS
 import xyz.metiq.MAX_TIMER_PRESETS
 import xyz.metiq.R
@@ -290,18 +292,12 @@ fun SettingsContent(
                 onChange = onTimerPresets,
             )
         }
-        Section(stringResource(R.string.settings_section_support)) {
-            LinkRow(
-                label = stringResource(R.string.settings_rate_label, BuildConfig.STORE_NAME),
-                onClick = { openStoreRating(context) },
-            )
-            LinkRow(
-                label = stringResource(R.string.settings_donate_label),
-                description = stringResource(R.string.settings_donate_description),
-                onClick = { openUrl(context, SUPPORT_URL) },
-            )
-        }
         Section(stringResource(R.string.settings_section_about)) {
+            LinkRow(
+                label = stringResource(R.string.settings_about_fork_label),
+                description = stringResource(R.string.settings_about_fork_description),
+                onClick = { openMetiqSource(context) },
+            )
             LabeledValue(stringResource(R.string.settings_about_version), version)
             LinkRow(
                 label = stringResource(R.string.settings_about_open_licenses),
@@ -771,6 +767,14 @@ private fun LinkRow(
         }
     }
 }
+
+private fun openMetiqSource(context: Context) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(METIQ_SOURCE_URL))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}
+
+private const val METIQ_SOURCE_URL = "https://github.com/metiq-xyz/android-app"
 
 @Composable
 private fun LabeledValue(label: String, value: String) {

@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -58,8 +57,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import kotlinx.coroutines.delay
-import xyz.metiq.BuildConfig
 import xyz.metiq.CustomMix
 import xyz.metiq.DEFAULT_SETTINGS
 import xyz.metiq.MAX_CUSTOM_MIXES
@@ -67,14 +64,9 @@ import xyz.metiq.R
 import xyz.metiq.Settings
 import xyz.metiq.StartupScreen
 import xyz.metiq.ThemePreference
-import xyz.metiq.ui.FEEDBACK_URL
 import xyz.metiq.ui.LicensesScreen
-import xyz.metiq.ui.SUPPORT_URL
 import xyz.metiq.ui.SettingsScreen
 import xyz.metiq.ui.components.ParticleField
-import xyz.metiq.ui.components.RatePromptDialog
-import xyz.metiq.ui.openStoreRating
-import xyz.metiq.ui.openUrl
 import xyz.metiq.ui.theme.Inter
 import xyz.metiq.ui.theme.LocalMetiqColors
 import xyz.metiq.ui.theme.MetiqTheme
@@ -82,7 +74,6 @@ import xyz.metiq.ui.theme.MetiqTheme
 private val CARD_INSET: Dp = 20.dp
 private const val PARTICLE_FADE_MS = 400
 private const val PARTICLE_TOTAL = 90
-private const val RATE_PROMPT_DELAY_MS = 1500L
 private val CONTENT_HORIZONTAL_PADDING: Dp = 12.dp
 
 @Composable
@@ -98,13 +89,11 @@ fun HomeScreen(
     onStartupScreen: (StartupScreen) -> Unit,
     onBinauralVolume: (Float) -> Unit,
     onBinauralBand: (String?) -> Unit,
+    onBinauralTuning: (Float, Float) -> Unit = { _, _ -> },
     onTimerPresets: (List<Long>) -> Unit,
     onCustomMixes: (List<CustomMix>) -> Unit,
     onLanguageTag: (String?) -> Unit,
-    ratePromptVisible: Boolean = false,
-    onRatePromptDismiss: () -> Unit = {},
 ) {
-    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val tokens = LocalMetiqColors.current
     var showSettings by remember { mutableStateOf(false) }
@@ -123,23 +112,19 @@ fun HomeScreen(
     var showSaveMixDialog by remember { mutableStateOf(false) }
     var pendingMixDelete by remember { mutableStateOf<CustomMix?>(null) }
     var showTimerSheet by remember { mutableStateOf(false) }
-    var ratePromptReady by remember { mutableStateOf(false) }
     val playback = rememberMixPlayback(
-        savedBinauralBand = settings.binauralBand,
         binauralVolume = settings.binauralVolume,
+        savedCarrierHz = settings.binauralCarrierHz,
+        savedBeatHz = settings.binauralBeatHz,
         onBinauralBand = onBinauralBand,
         onBinauralVolume = onBinauralVolume,
+        onBinauralTuning = onBinauralTuning,
     )
     val binder = playback.binder
     val timer = rememberSleepTimerState(
         onStart = { seconds -> binder?.startSleepTimer(seconds) },
         onCancel = { binder?.cancelSleepTimer() },
     )
-
-    LaunchedEffect(Unit) {
-        delay(RATE_PROMPT_DELAY_MS)
-        ratePromptReady = true
-    }
 
     LaunchedEffect(binder) {
         val b = binder ?: return@LaunchedEffect
@@ -169,7 +154,8 @@ fun HomeScreen(
     val quickMixes = settings.customMixes.map { it.name } +
             PREMADE_MIXES.map { stringResource(it.labelRes) }
     val quickMixLayers = settings.customMixes.map { it.layers } + PREMADE_MIXES.map { it.layers }
-    val activeQuickMixes = quickMixLayers.indices.filter { mixMatches(playback.levels, quickMixLayers[it]) }.toSet()
+    val layerSnapshot = playback.layerSnapshot()
+    val activeQuickMixes = quickMixLayers.indices.filter { mixMatches(layerSnapshot, quickMixLayers[it]) }.toSet()
     val mixIsSaved = activeQuickMixes.isNotEmpty()
     val saveEnabled = playback.levels.isNotEmpty() && !mixIsSaved &&
             settings.customMixes.size < MAX_CUSTOM_MIXES
@@ -183,7 +169,7 @@ fun HomeScreen(
     }
     
     val mixTitle = activeQuickMixes.minOrNull()?.let { quickMixes[it] }
-    val nowPlaying = mixLabel(playback.levels, mixTitle)
+    val nowPlaying = mixLabel(playback.levels, mixTitle, playback.beatHz)
     
     LaunchedEffect(binder, nowPlaying) {
         binder?.setActiveLabel(nowPlaying)
@@ -215,6 +201,7 @@ fun HomeScreen(
                     onOpenSettings = { showSettings = true },
                     onSelectCategory = { openCategory = it },
                     levels = playback.levels,
+                    beatHz = playback.beatHz,
                     particlesOn = particlesOn,
                     playing = playback.playing,
                     onPlayPause = playback::togglePlayPause,
@@ -235,23 +222,15 @@ fun HomeScreen(
                 )
             }
         }
-        val nothingElseOpen = !showSettings && !showLicenses && openCategory == null &&
-                !showMixSheet && !showTimerSheet && !showSaveMixDialog && pendingMixDelete == null
-        if (ratePromptVisible && ratePromptReady && nothingElseOpen) {
-            RatePromptDialog(
-                showFeedback = BuildConfig.SHOW_FEEDBACK_CTA,
-                message = stringResource(R.string.rate_prompt_message, BuildConfig.STORE_NAME),
-                rateLabel = stringResource(R.string.rate_prompt_cta),
-                onRate = { openStoreRating(context) },
-                onFeedback = { openUrl(context, FEEDBACK_URL) },
-                onDonate = { openUrl(context, SUPPORT_URL) },
-                onDismiss = onRatePromptDismiss,
-            )
-        }
         openCategory?.let { category ->
             CategorySheet(
                 category = category,
                 levels = playback.levels,
+                carrierHz = playback.carrierHz,
+                beatHz = playback.beatHz,
+                onCarrier = playback::setCarrier,
+                onBeat = playback::setBeat,
+                onTuningSettled = playback::settleTuning,
                 onToggle = playback::toggle,
                 onLevel = playback::setLevel,
                 onLevelSettled = playback::settleLevel,
@@ -269,6 +248,7 @@ fun HomeScreen(
             MixSheet(
                 title = mixTitle,
                 levels = playback.levels,
+                beatHz = playback.beatHz,
                 saveEnabled = saveEnabled,
                 onSave = { showSaveMixDialog = true },
                 onToggle = playback::toggle,
@@ -281,7 +261,7 @@ fun HomeScreen(
             SaveMixDialog(
                 onDismiss = { showSaveMixDialog = false },
                 onSave = { name ->
-                    val snapshot = playback.levels.filterValues { it > 0f }
+                    val snapshot = playback.layerSnapshot().filterValues { it > 0f }
                     if (snapshot.isNotEmpty()) {
                         val others = settings.customMixes
                             .filterNot { it.name.equals(name, ignoreCase = true) }
@@ -340,6 +320,7 @@ private fun HomeCard(
     onOpenSettings: () -> Unit,
     onSelectCategory: (SoundCategory) -> Unit,
     levels: Map<String, Float>,
+    beatHz: Float,
     particlesOn: Boolean,
     playing: Boolean,
     onPlayPause: () -> Unit,
@@ -385,7 +366,7 @@ private fun HomeCard(
         MixPanel(
             quickMixes = quickMixes,
             mixTitle = mixTitle,
-            soundNames = mixSoundNames(levels),
+            soundNames = mixSoundNames(levels, beatHz),
             playing = playing,
             saveEnabled = saveEnabled,
             onPlayPause = onPlayPause,
@@ -490,7 +471,7 @@ private fun MixParticles(levels: Map<String, Float>, visible: Boolean, modifier:
             val color = when {
                 id == "white" -> tokens.textPrimary
                 NOISE_COLORS.any { it.id == id } -> noiseColorFor(id)
-                id in BINAURAL_BAND_IDS -> lerp(binauralAccentFor(id), tokens.accentHighlight, 0.40f)
+                isBinauralKey(id) -> lerp(binauralAccentFor(id), tokens.accentHighlight, 0.40f)
                 else -> lerp(ambientAccentFor(id), tokens.accentHighlight, 0.40f)
             }
             ParticleLayer(color = color, count = perLayer, seed = id.hashCode().toLong())

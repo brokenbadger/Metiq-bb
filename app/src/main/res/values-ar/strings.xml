@@ -28,6 +28,13 @@
     <string name="binaural_alpha_feel">الاسترخاء</string>
     <string name="binaural_beta_feel">التركيز</string>
     <string name="binaural_gamma_feel">اليقظة</string>
+    <string name="binaural_carrier">الحامل</string>
+    <string name="binaural_beat">النبضة</string>
+    <string name="binaural_carrier_value">%1$.0f Hz</string>
+    <string name="binaural_beat_value">%1$.1f Hz</string>
+    <string name="binaural_ears">يسار %1$.0f Hz · يمين %2$.1f Hz</string>
+    <string name="binaural_custom">مخصص</string>
+    <string name="binaural_custom_label">نغمة ثنائية %1$.1f Hz</string>
 
     <!-- Mix presets -->
     <string name="mix_cabin">كوخ دافئ</string>
@@ -106,12 +113,12 @@
 
     <!-- Settings: support section -->
     <string name="settings_section_support">الدعم</string>
-    <string name="settings_rate_label">قيم Metiq في %1$s</string>
-    <string name="settings_donate_description">Metiq مجاني إلى الأبد. تبرع صغير يحافظ على هذا الحال.</string>
-    <string name="settings_donate_label">ادعم Metiq</string>
+    <string name="settings_rate_label">قيم BBaAN في %1$s</string>
+    <string name="settings_donate_description">BBaAN مجاني إلى الأبد. تبرع صغير يحافظ على هذا الحال.</string>
+    <string name="settings_donate_label">ادعم BBaAN</string>
 
     <!-- Rate prompt (swipeable note) -->
-    <string name="rate_prompt_title">تستمتع بـ Metiq؟</string>
+    <string name="rate_prompt_title">تستمتع بـ BBaAN؟</string>
     <string name="rate_prompt_message">قيمنا على %1$s أو تبرع لنا ليبقى مجاني</string>
     <string name="rate_prompt_cta">تقييم</string>
     <string name="rate_prompt_feedback_cta">التعليقات</string>
@@ -121,11 +128,13 @@
     <!-- Settings: about section -->
     <string name="settings_section_about">عن التطبيق</string>
     <string name="settings_about_version">الإصدار</string>
+    <string name="settings_about_fork_label">نسخة مشتقة من Metiq</string>
+    <string name="settings_about_fork_description">نسخة معدّلة من Metiq بموجب رخصة GPL-3.0 أو أحدث. اضغط لفتح الشيفرة الأصلية.</string>
     <string name="settings_about_open_licenses">تراخيص مفتوحة المصدر</string>
 
     <!-- Licenses screen -->
     <string name="licenses_title">تراخيص مفتوحة المصدر</string>
-    <string name="licenses_intro">يعتمد تطبيق Metiq على أعمال الآخرين. وترد تراخيصهم فيما يلي.</string>
+    <string name="licenses_intro">يعتمد تطبيق BBaAN على أعمال الآخرين. وترد تراخيصهم فيما يلي.</string>
 
     <!-- Home: mix builder -->
     <string name="mix_panel_empty_title">مزيجك يبدأ من هنا</string>
@@ -135,7 +144,7 @@
     <string name="mix_panel_open_cd">فتح المزيج</string>
     <string name="sheet_title_ambient">أصوات محيطية</string>
     <string name="sheet_count_in_mix">%1$d من %2$d في مزيجك</string>
-    <string name="sheet_binaural_single">يمكنك اختيار واحد فقط.</string>
+    <string name="sheet_binaural_single">نغمة واحدة. النطاقات تضبط النبضة.</string>
     <string name="sheet_close_cd">إغلاق</string>
     <string name="mix_now_playing">مزيجك</string>
     <string name="mix_panel_pause_cd">إيقاف مؤقت</string>

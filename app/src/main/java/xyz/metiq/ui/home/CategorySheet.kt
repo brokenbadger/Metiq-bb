@@ -3,6 +3,7 @@ package xyz.metiq.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -42,6 +44,11 @@ internal const val DEFAULT_SOUND_LEVEL = 0.5f
 internal fun CategorySheet(
     category: SoundCategory,
     levels: Map<String, Float>,
+    carrierHz: Float,
+    beatHz: Float,
+    onCarrier: (Float) -> Unit,
+    onBeat: (Float) -> Unit,
+    onTuningSettled: () -> Unit,
     onToggle: (String) -> Unit,
     onLevel: (String, Float) -> Unit,
     onLevelSettled: (String) -> Unit,
@@ -84,8 +91,26 @@ internal fun CategorySheet(
                     text = stringResource(R.string.binaural_headphone_notice),
                 )
             },
-            content = rows,
-        )
+        ) {
+            BinauralTuning(
+                carrierHz = carrierHz,
+                beatHz = beatHz,
+                onCarrier = onCarrier,
+                onBeat = onBeat,
+                onSettled = onTuningSettled,
+            )
+            if (BINAURAL_CUSTOM_ID in levels) {
+                SoundRow(
+                    id = BINAURAL_CUSTOM_ID,
+                    level = levels[BINAURAL_CUSTOM_ID],
+                    onToggle = onToggle,
+                    onLevel = onLevel,
+                    onLevelSettled = onLevelSettled,
+                    beatHz = beatHz,
+                )
+            }
+            rows()
+        }
     }
 }
 
@@ -93,6 +118,7 @@ internal fun CategorySheet(
 internal fun MixSheet(
     title: String?,
     levels: Map<String, Float>,
+    beatHz: Float,
     saveEnabled: Boolean,
     onSave: () -> Unit,
     onToggle: (String) -> Unit,
@@ -124,8 +150,21 @@ internal fun MixSheet(
                     onLevel = onLevel,
                     onLevelSettled = onLevelSettled,
                     showBadge = false,
+                    beatHz = beatHz,
                 )
             }
+        }
+        if (BINAURAL_CUSTOM_ID in levels) {
+            MixSectionHeader(category = SoundCategory.BINAURAL, count = 1)
+            SoundRow(
+                id = BINAURAL_CUSTOM_ID,
+                level = levels[BINAURAL_CUSTOM_ID],
+                onToggle = onToggle,
+                onLevel = onLevel,
+                onLevelSettled = onLevelSettled,
+                showBadge = false,
+                beatHz = beatHz,
+            )
         }
     }
 }
@@ -204,6 +243,7 @@ private fun SoundRow(
     onLevelSettled: (String) -> Unit,
     dimmed: Boolean = false,
     showBadge: Boolean = true,
+    beatHz: Float = 0f,
 ) {
     val tokens = LocalMetiqColors.current
 
@@ -248,6 +288,29 @@ private fun SoundRow(
         )
         return
     }
+    if (id == BINAURAL_CUSTOM_ID) {
+        val accent = binauralAccentFor("alpha")
+        SoundLevelRow(
+            label = stringResource(R.string.binaural_custom),
+            detail = stringResource(R.string.binaural_beat_value, beatHz),
+            orbColor = lerp(accent, tokens.accentHighlight, 0.40f),
+            trackColor = accent,
+            level = level,
+            onToggle = { onToggle(id) },
+            onLevel = { onLevel(id, it) },
+            onLevelSettled = { onLevelSettled(id) },
+            dimmed = dimmed,
+            showBadge = showBadge,
+            icon = { tint ->
+                Text(
+                    text = "~",
+                    color = tint,
+                    style = TextStyle(fontFamily = Inter, fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
+                )
+            },
+        )
+        return
+    }
     BINAURAL_BANDS.firstOrNull { it.id == id }?.let { band ->
         val accent = binauralAccentFor(band.id)
         SoundLevelRow(
@@ -268,6 +331,77 @@ private fun SoundRow(
                     style = TextStyle(fontFamily = Inter, fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
                 )
             },
+        )
+    }
+}
+
+@Composable
+private fun BinauralTuning(
+    carrierHz: Float,
+    beatHz: Float,
+    onCarrier: (Float) -> Unit,
+    onBeat: (Float) -> Unit,
+    onSettled: () -> Unit,
+) {
+    val tokens = LocalMetiqColors.current
+    val accent = SoundCategory.BINAURAL.accent()
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        HzSliderRow(
+            label = stringResource(R.string.binaural_carrier),
+            value = stringResource(R.string.binaural_carrier_value, carrierHz),
+            fraction = carrierFraction(carrierHz),
+            fill = accent,
+            onFraction = { onCarrier(carrierFromFraction(it)) },
+            onSettled = onSettled,
+        )
+        HzSliderRow(
+            label = stringResource(R.string.binaural_beat),
+            value = stringResource(R.string.binaural_beat_value, beatHz),
+            fraction = beatFraction(beatHz),
+            fill = accent,
+            onFraction = { onBeat(beatFromFraction(it)) },
+            onSettled = onSettled,
+        )
+        Text(
+            text = stringResource(R.string.binaural_ears, carrierHz, carrierHz + beatHz),
+            color = tokens.textSecondary,
+            style = TextStyle(fontFamily = Inter, fontSize = 14.sp, lineHeight = 18.sp),
+        )
+    }
+}
+
+@Composable
+private fun HzSliderRow(
+    label: String,
+    value: String,
+    fraction: Float,
+    fill: Color,
+    onFraction: (Float) -> Unit,
+    onSettled: () -> Unit,
+) {
+    val tokens = LocalMetiqColors.current
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                color = tokens.textPrimary,
+                style = TextStyle(fontFamily = Inter, fontSize = 17.sp),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = value,
+                color = tokens.textSecondary,
+                style = TextStyle(fontFamily = Inter, fontSize = 17.sp),
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        FractionSlider(
+            label = label,
+            value = fraction,
+            fillColor = fill,
+            thumbColor = fill,
+            onValue = onFraction,
+            onValueSettled = onSettled,
         )
     }
 }

@@ -8,13 +8,17 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import xyz.metiq.audio.BINAURAL_BEAT_MAX_HZ
+import xyz.metiq.audio.BINAURAL_BEAT_MIN_HZ
+import xyz.metiq.audio.BINAURAL_CARRIER_MAX_HZ
+import xyz.metiq.audio.BINAURAL_CARRIER_MIN_HZ
+import xyz.metiq.audio.BINAURAL_DEFAULT_BEAT_HZ
+import xyz.metiq.audio.BINAURAL_DEFAULT_CARRIER_HZ
 import java.io.IOException
 
 data class CustomMix(
@@ -39,6 +43,8 @@ data class Settings(
     val themePreference: ThemePreference,
     val binauralVolume: Float,
     val binauralBand: String?,
+    val binauralCarrierHz: Float,
+    val binauralBeatHz: Float,
     val startupScreen: StartupScreen,
 )
 
@@ -57,6 +63,8 @@ val DEFAULT_SETTINGS = Settings(
     themePreference = ThemePreference.SYSTEM,
     binauralVolume = 0.5f,
     binauralBand = null,
+    binauralCarrierHz = BINAURAL_DEFAULT_CARRIER_HZ,
+    binauralBeatHz = BINAURAL_DEFAULT_BEAT_HZ,
     startupScreen = StartupScreen.HOME,
 )
 
@@ -86,6 +94,15 @@ private fun encodeCustomMixes(mixes: List<CustomMix>): String =
 // current replacement, so old saved mixes keep playing something sensible.
 private val LEGACY_LAYER_IDS = mapOf("thunderstorm" to "rain")
 
+// Beats the five bands used before the carrier and beat sliders existed.
+private val LEGACY_BINAURAL_BEATS = mapOf(
+    "delta" to 2f,
+    "theta" to 6f,
+    "alpha" to 10f,
+    "beta" to 18f,
+    "gamma" to 40f,
+)
+
 private fun decodeCustomMixes(encoded: String): List<CustomMix> =
     encoded.lineSequence().mapNotNull { line ->
         val sep = line.indexOf('|')
@@ -102,12 +119,6 @@ private fun decodeCustomMixes(encoded: String): List<CustomMix> =
 
 val SUPPORTED_LANGUAGE_TAGS: List<String> = listOf("en", "it", "es", "fr", "pt", "pl", "zh", "ar")
 
-// Rate-prompt policy: only nudge once the user has clearly stuck around, and
-// re-nudge sparingly after a swipe-away so it never feels nagging.
-private const val RATE_MIN_LAUNCHES = 4
-private const val RATE_MIN_AGE_MILLIS = 3L * 24 * 60 * 60 * 1000 // 3 days since first launch
-private const val RATE_REPROMPT_MILLIS = 21L * 24 * 60 * 60 * 1000 // 3 weeks after a dismissal
-
 private val Context.dataStore by preferencesDataStore(name = "metiq_settings")
 
 private object Keys {
@@ -121,12 +132,11 @@ private object Keys {
     val STARTUP_SCREEN = stringPreferencesKey("startup_screen")
     val BINAURAL_VOLUME = floatPreferencesKey("binaural_volume")
     val BINAURAL_BAND = stringPreferencesKey("binaural_band")
+    val BINAURAL_CARRIER = floatPreferencesKey("binaural_carrier_hz")
+    val BINAURAL_BEAT = floatPreferencesKey("binaural_beat_hz")
     val TIMER_PRESETS = stringPreferencesKey("timer_presets")
     val CUSTOM_MIXES = stringPreferencesKey("custom_mixes")
     val LANGUAGE_TAG = stringPreferencesKey("language_tag")
-    val RATE_FIRST_LAUNCH = longPreferencesKey("rate_first_launch_millis")
-    val RATE_LAUNCH_COUNT = intPreferencesKey("rate_launch_count")
-    val RATE_LAST_PROMPT = longPreferencesKey("rate_last_prompt_millis")
 }
 
 class SettingsRepository(context: Context) {
@@ -179,6 +189,13 @@ class SettingsRepository(context: Context) {
         }
     }
 
+    suspend fun setBinauralTuning(carrierHz: Float, beatHz: Float) {
+        store.edit {
+            it[Keys.BINAURAL_CARRIER] = carrierHz.coerceIn(BINAURAL_CARRIER_MIN_HZ, BINAURAL_CARRIER_MAX_HZ)
+            it[Keys.BINAURAL_BEAT] = beatHz.coerceIn(BINAURAL_BEAT_MIN_HZ, BINAURAL_BEAT_MAX_HZ)
+        }
+    }
+
     suspend fun setTimerPresetsSeconds(presets: List<Long>) {
         val capped = presets.take(MAX_TIMER_PRESETS).filter { it > 0L }
         store.edit { it[Keys.TIMER_PRESETS] = capped.joinToString(",") }
@@ -194,35 +211,6 @@ class SettingsRepository(context: Context) {
             else it[Keys.LANGUAGE_TAG] = tag
         }
         applyLanguageTag(tag)
-    }
-
-    // Recomputed on every emission (each launch increment) against the wall clock.
-    val ratePromptVisible: Flow<Boolean> = store.data.catch { e ->
-        if (e is IOException) emit(emptyPreferences()) else throw e
-    }.map { prefs ->
-        val now = System.currentTimeMillis()
-        val firstLaunch = prefs[Keys.RATE_FIRST_LAUNCH] ?: now
-        val launchCount = prefs[Keys.RATE_LAUNCH_COUNT] ?: 0
-        val lastPrompt = prefs[Keys.RATE_LAST_PROMPT] ?: 0L
-        val minLaunches = if (BuildConfig.DEBUG) 0 else RATE_MIN_LAUNCHES
-        val minAgeMillis = if (BuildConfig.DEBUG) 0L else RATE_MIN_AGE_MILLIS
-        launchCount >= minLaunches &&
-            now - firstLaunch >= minAgeMillis &&
-            (lastPrompt == 0L || now - lastPrompt >= RATE_REPROMPT_MILLIS)
-    }
-
-    suspend fun registerLaunch() {
-        val now = System.currentTimeMillis()
-        store.edit { prefs ->
-            if (prefs[Keys.RATE_FIRST_LAUNCH] == null) prefs[Keys.RATE_FIRST_LAUNCH] = now
-            prefs[Keys.RATE_LAUNCH_COUNT] = (prefs[Keys.RATE_LAUNCH_COUNT] ?: 0) + 1
-        }
-    }
-
-    // Dismissing or acting on the note snoozes it until the reprompt interval, so it
-    // always resurfaces later rather than being permanently opted out.
-    suspend fun snoozeRatePrompt() {
-        store.edit { it[Keys.RATE_LAST_PROMPT] = System.currentTimeMillis() }
     }
 
     private fun Preferences.toSettings(): Settings {
@@ -247,6 +235,13 @@ class SettingsRepository(context: Context) {
         val binauralVolume = (this[Keys.BINAURAL_VOLUME] ?: DEFAULT_SETTINGS.binauralVolume)
             .coerceIn(0f, 1f)
         val binauralBand = this[Keys.BINAURAL_BAND]
+        val binauralCarrierHz = (this[Keys.BINAURAL_CARRIER] ?: DEFAULT_SETTINGS.binauralCarrierHz)
+            .coerceIn(BINAURAL_CARRIER_MIN_HZ, BINAURAL_CARRIER_MAX_HZ)
+        val binauralBeatHz = (
+            this[Keys.BINAURAL_BEAT]
+                ?: LEGACY_BINAURAL_BEATS[binauralBand]
+                ?: DEFAULT_SETTINGS.binauralBeatHz
+            ).coerceIn(BINAURAL_BEAT_MIN_HZ, BINAURAL_BEAT_MAX_HZ)
         val startupScreen = this[Keys.STARTUP_SCREEN]
             ?.let { runCatching { StartupScreen.valueOf(it) }.getOrNull() }
             ?: DEFAULT_SETTINGS.startupScreen
@@ -263,6 +258,8 @@ class SettingsRepository(context: Context) {
             themePreference = themePreference,
             binauralVolume = binauralVolume,
             binauralBand = binauralBand,
+            binauralCarrierHz = binauralCarrierHz,
+            binauralBeatHz = binauralBeatHz,
             startupScreen = startupScreen,
         )
     }

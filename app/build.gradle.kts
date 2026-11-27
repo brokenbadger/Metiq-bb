@@ -17,7 +17,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "xyz.metiq"
+        applicationId = "xyz.bbaan"
         minSdk = 28
         targetSdk = 36
         versionCode = 38

@@ -24,6 +24,13 @@
     <string name="binaural_alpha_feel">放松</string>
     <string name="binaural_beta_feel">专注</string>
     <string name="binaural_gamma_feel">警觉</string>
+    <string name="binaural_carrier">载波</string>
+    <string name="binaural_beat">拍频</string>
+    <string name="binaural_carrier_value">%1$.0f Hz</string>
+    <string name="binaural_beat_value">%1$.1f Hz</string>
+    <string name="binaural_ears">左 %1$.0f Hz · 右 %2$.1f Hz</string>
+    <string name="binaural_custom">自定义</string>
+    <string name="binaural_custom_label">%1$.1f Hz 双耳差频</string>
 
     <string name="color_pink">粉</string>
     <string name="color_brown">棕</string>
@@ -79,11 +86,11 @@
     <string name="settings_timer_save">保存预设</string>
 
     <string name="settings_section_support">支持</string>
-    <string name="settings_rate_label">在%1$s上给Metiq打分</string>
-    <string name="settings_donate_description">Metiq永远免费。小小打赏，让免费一直持续。</string>
-    <string name="settings_donate_label">支持 Metiq</string>
+    <string name="settings_rate_label">在%1$s上给BBaAN打分</string>
+    <string name="settings_donate_description">BBaAN永远免费。小小打赏，让免费一直持续。</string>
+    <string name="settings_donate_label">支持 BBaAN</string>
 
-    <string name="rate_prompt_title">喜欢Metiq？</string>
+    <string name="rate_prompt_title">喜欢BBaAN？</string>
     <string name="rate_prompt_message">在%1$s上评分，或捐赠帮助app保持免费。</string>
     <string name="rate_prompt_cta">打分</string>
     <string name="rate_prompt_feedback_cta">反馈</string>
@@ -92,9 +99,11 @@
 
     <string name="settings_section_about">关于</string>
     <string name="settings_about_version">版本</string>
+    <string name="settings_about_fork_label">Metiq 的分支</string>
+    <string name="settings_about_fork_description">基于 Metiq 修改，采用 GPL-3.0 或更高版本。点按可打开原始源代码。</string>
     <string name="settings_about_open_licenses">开源许可</string>
     <string name="licenses_title">开源许可</string>
-    <string name="licenses_intro">Metiq建立在其他人的工作的基础之上。它们的许可如下。</string>
+    <string name="licenses_intro">BBaAN建立在其他人的工作的基础之上。它们的许可如下。</string>
 
     <string name="mix_cabin">舒适的小屋</string>
     <string name="mix_beach">热带海滩</string>
@@ -118,7 +127,7 @@
     <string name="mix_panel_open_cd">打开搭配</string>
     <string name="sheet_title_ambient">环境音</string>
     <string name="sheet_count_in_mix">已选 %1$d / %2$d</string>
-    <string name="sheet_binaural_single">只能选择一个。</string>
+    <string name="sheet_binaural_single">只能有一个音调。频段用来设定拍频。</string>
     <string name="sheet_close_cd">关闭</string>
     <string name="mix_now_playing">你的搭配</string>
     <string name="mix_panel_pause_cd">暂停</string>

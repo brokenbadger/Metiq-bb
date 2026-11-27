@@ -15,8 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import xyz.metiq.R
+import xyz.metiq.audio.BINAURAL_BEAT_MAX_HZ
+import xyz.metiq.audio.BINAURAL_BEAT_MIN_HZ
+import xyz.metiq.audio.BINAURAL_CARRIER_MAX_HZ
+import xyz.metiq.audio.BINAURAL_CARRIER_MIN_HZ
+import xyz.metiq.audio.BINAURAL_DEFAULT_CARRIER_HZ
 import xyz.metiq.ui.theme.LocalMetiqColors
+import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal data class NoiseColor(
     val id: String,
@@ -66,7 +73,9 @@ internal val AMBIENT_SOUNDS = listOf(
 )
 internal val AMBIENT_IDS = AMBIENT_SOUNDS.map { it.id }.toSet()
 
-internal const val BINAURAL_CARRIER_HZ = 216f
+internal const val BINAURAL_CARRIER_HZ = BINAURAL_DEFAULT_CARRIER_HZ
+internal const val BINAURAL_CUSTOM_ID = "binaural-custom"
+internal const val BINAURAL_BEAT_SNAP_HZ = 0.4f
 
 internal val BINAURAL_BANDS = listOf(
     BinauralBand("delta", R.string.binaural_delta, R.string.binaural_delta_feel, "δ", 2f),
@@ -76,6 +85,51 @@ internal val BINAURAL_BANDS = listOf(
     BinauralBand("gamma", R.string.binaural_gamma, R.string.binaural_gamma_feel, "γ", 40f),
 )
 internal val BINAURAL_BAND_IDS = BINAURAL_BANDS.map { it.id }.toSet()
+
+internal fun isBinauralKey(id: String): Boolean =
+    id in BINAURAL_BAND_IDS || id == BINAURAL_CUSTOM_ID
+
+internal fun clampCarrierHz(hz: Float): Float =
+    hz.coerceIn(BINAURAL_CARRIER_MIN_HZ, BINAURAL_CARRIER_MAX_HZ).roundToInt().toFloat()
+
+internal fun clampBeatHz(hz: Float): Float {
+    val clamped = hz.coerceIn(BINAURAL_BEAT_MIN_HZ, BINAURAL_BEAT_MAX_HZ)
+    return (clamped * 10f).roundToInt() / 10f
+}
+
+internal fun carrierFraction(hz: Float): Float =
+    (clampCarrierHz(hz) - BINAURAL_CARRIER_MIN_HZ) /
+        (BINAURAL_CARRIER_MAX_HZ - BINAURAL_CARRIER_MIN_HZ)
+
+internal fun carrierFromFraction(fraction: Float): Float =
+    clampCarrierHz(
+        BINAURAL_CARRIER_MIN_HZ +
+            fraction.coerceIn(0f, 1f) * (BINAURAL_CARRIER_MAX_HZ - BINAURAL_CARRIER_MIN_HZ),
+    )
+
+internal fun beatFraction(hz: Float): Float =
+    (clampBeatHz(hz) - BINAURAL_BEAT_MIN_HZ) / (BINAURAL_BEAT_MAX_HZ - BINAURAL_BEAT_MIN_HZ)
+
+internal fun beatFromFraction(fraction: Float): Float =
+    clampBeatHz(
+        BINAURAL_BEAT_MIN_HZ +
+            fraction.coerceIn(0f, 1f) * (BINAURAL_BEAT_MAX_HZ - BINAURAL_BEAT_MIN_HZ),
+    )
+
+internal fun hzLayerId(carrierHz: Float, beatHz: Float): String {
+    val carrier = clampCarrierHz(carrierHz).roundToInt()
+    val beat = clampBeatHz(beatHz)
+    return "hz:$carrier:${"%.1f".format(Locale.US, beat)}"
+}
+
+internal fun parseHzLayer(id: String): Pair<Float, Float>? {
+    if (!id.startsWith("hz:")) return null
+    val parts = id.removePrefix("hz:").split(':')
+    if (parts.size != 2) return null
+    val carrier = parts[0].toFloatOrNull() ?: return null
+    val beat = parts[1].toFloatOrNull() ?: return null
+    return clampCarrierHz(carrier) to clampBeatHz(beat)
+}
 
 internal val PREMADE_MIXES = listOf(
     MixPreset("cabin", R.string.mix_cabin, mapOf("fire" to 0.8f, "rain" to 0.45f)),

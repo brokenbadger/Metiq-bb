@@ -37,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 private data class LicenseEntry(val titleRes: Int, val bodyRes: Int)
 
 private val LICENSES = listOf(
+    LicenseEntry(R.string.licenses_metiq_title, R.string.licenses_metiq_body),
     LicenseEntry(R.string.licenses_inter_title, R.string.licenses_inter_body),
     LicenseEntry(R.string.licenses_apache2_title, R.string.licenses_apache2_body),
     LicenseEntry(R.string.licenses_kotlin_title, R.string.licenses_kotlin_body),
