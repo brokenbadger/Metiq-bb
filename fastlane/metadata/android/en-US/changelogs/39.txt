@@ -1,0 +1,5 @@
+• First release of Metiq+bb, a modified version of Metiq
+• Its own name, logo, and install, so it can sit beside Metiq
+• A binaural tone plays together with colored noise and ambience
+• Carrier and beat can be set directly
+• Also supports small-screen Android DAPs

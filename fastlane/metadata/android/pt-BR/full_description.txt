@@ -30,4 +30,4 @@ Recursos
 
 Se você quer uma máquina de ruído para o bebê dormir, um fundo calmo para estudar ou se concentrar, sons de tempestade e chuva para relaxar, ou sons constantes para dormir a noite toda — o Metiq+bb mantém tudo simples.
 
-Código aberto sob GPL v3. Código-fonte no GitHub: https://github.com/metiq-xyz/android-app
+Código aberto sob GPL v3. Código-fonte no GitHub: https://github.com/brokenbadger/Metiq-bb

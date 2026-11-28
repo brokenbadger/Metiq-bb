@@ -30,4 +30,4 @@ Metiq+bb 播放高品质的彩色噪音——白噪音、粉噪音、棕噪音�
 
 无论你是想用声音机哄宝宝入睡、需要安静的背景噪音来学习或专注、想听雨声和风暴声放松身心，还是想整夜伴着稳定的睡眠声音——Metiq+bb 都让一切保持简单。
 
-基于 GPL v3 开源。源代码见 GitHub：https://github.com/metiq-xyz/android-app
+基于 GPL v3 开源。源代码见 GitHub：https://github.com/brokenbadger/Metiq-bb

@@ -30,4 +30,4 @@ Funkcje
 
 Niezależnie od tego, czy szukasz szumu do usypiania dziecka, spokojnego tła do nauki i koncentracji, odgłosów burzy i deszczu na relaks, czy stałych dźwięków do snu przez całą noc — Metiq+bb stawia na prostotę.
 
-Otwarte oprogramowanie na licencji GPL v3. Kod źródłowy na GitHubie: https://github.com/metiq-xyz/android-app
+Otwarte oprogramowanie na licencji GPL v3. Kod źródłowy na GitHubie: https://github.com/brokenbadger/Metiq-bb

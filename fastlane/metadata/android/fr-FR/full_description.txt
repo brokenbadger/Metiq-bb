@@ -30,4 +30,4 @@ Fonctionnalités
 
 Que vous cherchiez une machine à bruit pour endormir un bébé, un fond sonore calme pour étudier ou vous concentrer, des sons de pluie et d'orage pour vous détendre, ou des sons de sommeil réguliers toute la nuit — Metiq+bb reste simple.
 
-Open source sous licence GPL v3. Code source sur GitHub : https://github.com/metiq-xyz/android-app
+Open source sous licence GPL v3. Code source sur GitHub : https://github.com/brokenbadger/Metiq-bb

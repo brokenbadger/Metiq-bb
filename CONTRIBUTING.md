@@ -69,7 +69,7 @@ window:
 - `fdroidDebug` — default; matches the F-Droid distribution
 - `playDebug` — matches the Google Play distribution
 
-Both flavors share `applicationId = xyz.metiq`, so they can't be installed side
+Both flavors share `applicationId = brokenbadger.metiq.bb`, so they can't be installed side
 by side. The flavor only changes the "Rate Metiq" link target inside the app's
 settings.
 

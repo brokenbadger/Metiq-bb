@@ -30,4 +30,6 @@ Features
 
 Whether you want a sound machine to help a baby sleep, calm background noise for studying or concentration, storm and rain sounds to relax and unwind, or steady sleep sounds through the night — Metiq+bb keeps it simple.
 
-Open source under GPL v3. Source code on GitHub: https://github.com/metiq-xyz/android-app
+Metiq+bb is a modified version of Metiq. It also supports small-screen Android DAPs. Original source: https://github.com/metiq-xyz/android-app
+
+Open source under GPL v3. Source code on GitHub: https://github.com/brokenbadger/Metiq-bb

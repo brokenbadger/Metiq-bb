@@ -17,11 +17,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "xyz.bbaan"
+        applicationId = "brokenbadger.metiq.bb"
         minSdk = 28
         targetSdk = 36
-        versionCode = 38
-        versionName = "1.0.0"
+        versionCode = 39
+        versionName = "1.0.1"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -82,8 +82,8 @@ android {
             // (no direct star-action URL exists — starring is authenticated — so it
             // lands on the repo page), and written feedback goes to GitHub issues.
             buildConfigField("boolean", "SHOW_FEEDBACK_CTA", "true")
-            buildConfigField("String", "STORE_RATE_URL", "\"https://github.com/metiq-xyz/android-app\"")
-            buildConfigField("String", "STORE_RATE_FALLBACK_URL", "\"https://github.com/metiq-xyz/android-app\"")
+            buildConfigField("String", "STORE_RATE_URL", "\"https://github.com/brokenbadger/Metiq-bb\"")
+            buildConfigField("String", "STORE_RATE_FALLBACK_URL", "\"https://github.com/brokenbadger/Metiq-bb\"")
             buildConfigField("String", "STORE_NAME", "\"GitHub\"")
         }
         create("play") {
