@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -87,19 +88,35 @@ internal fun CategoryGrid(
     onSelect: (SoundCategory) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        SoundCategory.entries.chunked(2).forEach { row ->
-            Row {
-                row.forEach { category ->
-                    CategoryOrb(
-                        category = category,
-                        activeCount = category.soundIds().count { it in levels },
-                        onClick = { onSelect(category) },
-                    )
+    if (isTinyScreen()) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Top,
+        ) {
+            listOf(SoundCategory.BINAURAL, SoundCategory.AMBIENT, SoundCategory.NOISE).forEach { category ->
+                CategoryOrb(
+                    category = category,
+                    activeCount = category.soundIds().count { it in levels },
+                    onClick = { onSelect(category) },
+                )
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SoundCategory.entries.chunked(2).forEach { row ->
+                Row {
+                    row.forEach { category ->
+                        CategoryOrb(
+                            category = category,
+                            activeCount = category.soundIds().count { it in levels },
+                            onClick = { onSelect(category) },
+                        )
+                    }
                 }
             }
         }

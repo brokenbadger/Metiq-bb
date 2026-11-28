@@ -1,4 +1,4 @@
-Metiq riproduce rumore colorato di alta qualità — bianco, rosa, marrone e grigio —, battiti binaurali e suoni ambient rilassanti per aiutarti a concentrarti, studiare, meditare, addormentarti o isolarti dal mondo con un rumore di fondo rilassante.
+Metiq+bb riproduce rumore colorato di alta qualità — bianco, rosa, marrone e grigio —, battiti binaurali e suoni ambient rilassanti per aiutarti a concentrarti, studiare, meditare, addormentarti o isolarti dal mondo con un rumore di fondo rilassante.
 
 Apri, tocca, ascolta. Tutta qui l'app.
 
@@ -28,6 +28,6 @@ Funzionalità
 • Niente pubblicità. Niente tracciamento. Niente analytics. Nessun SDK di terze parti.
 • Dimensioni minime, consumo di batteria minimo.
 
-Che tu voglia una macchina del rumore per far dormire un bambino, un rumore di fondo tranquillo per studiare o concentrarti, suoni di temporale e pioggia per rilassarti o suoni costanti per dormire tutta la notte — Metiq punta alla semplicità.
+Che tu voglia una macchina del rumore per far dormire un bambino, un rumore di fondo tranquillo per studiare o concentrarti, suoni di temporale e pioggia per rilassarti o suoni costanti per dormire tutta la notte — Metiq+bb punta alla semplicità.
 
 Open source con licenza GPL v3. Codice sorgente su GitHub: https://github.com/metiq-xyz/android-app

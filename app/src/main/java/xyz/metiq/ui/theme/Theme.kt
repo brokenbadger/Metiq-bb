@@ -40,7 +40,7 @@ private fun MetiqColorTokens.withDynamic(
     divider = scheme.onSurface.copy(alpha = 0.08f),
     subtleFill = scheme.onSurface.copy(alpha = 0.12f),
     sliderActiveFill = scheme.onSurface.copy(alpha = 0.55f),
-    logo = scheme.primary,
+    logo = scheme.onSurface,
 )
 
 @Composable

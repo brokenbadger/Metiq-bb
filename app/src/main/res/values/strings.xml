@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">BBaAN</string>
+    <string name="app_name" translatable="false">Metiq+bb</string>
 
 
     <string name="category_noise">Noise</string>
@@ -41,6 +41,9 @@
     <string name="binaural_ears">Left %1$.0f Hz · Right %2$.1f Hz</string>
     <string name="binaural_custom">Custom</string>
     <string name="binaural_custom_label">%1$.1f Hz binaural</string>
+    <string name="binaural_carrier_range" translatable="false">100–500 Hz</string>
+    <string name="binaural_beat_range" translatable="false">1.0–40.0 Hz</string>
+    <string name="dialog_ok">OK</string>
 
     <!-- Mix presets -->
     <string name="mix_cabin">Cozy cabin</string>
@@ -131,12 +134,12 @@
 
     <!-- Settings: support section -->
     <string name="settings_section_support">Support</string>
-    <string name="settings_rate_label">Rate BBaAN on %1$s</string>
-    <string name="settings_donate_description">BBaAN is free forever. A small tip keeps it that way.</string>
-    <string name="settings_donate_label">Support BBaAN</string>
+    <string name="settings_rate_label">Rate Metiq+bb on %1$s</string>
+    <string name="settings_donate_description">Metiq+bb is free forever. A small tip keeps it that way.</string>
+    <string name="settings_donate_label">Support Metiq+bb</string>
 
     <!-- Rate prompt (swipeable note) -->
-    <string name="rate_prompt_title">Enjoying BBaAN?</string>
+    <string name="rate_prompt_title">Enjoying Metiq+bb?</string>
     <string name="rate_prompt_message">Rate on %1$s or donate to keep it free.</string>
     <string name="rate_prompt_cta">Rate</string>
     <string name="rate_prompt_feedback_cta">Feedback</string>
@@ -152,9 +155,9 @@
 
     <!-- Licenses screen -->
     <string name="licenses_title">Open-source licenses</string>
-    <string name="licenses_intro">BBaAN is built on the work of others. Their licenses follow.</string>
+    <string name="licenses_intro">Metiq+bb is built on the work of others. Their licenses follow.</string>
     <string name="licenses_metiq_title" translatable="false">Metiq</string>
-    <string name="licenses_metiq_body" translatable="false">BBaAN is a modified version of Metiq, first changed on 27 November 2026. Modifications include the app name, removal of the store-rating and donation prompts, and adjustable binaural carrier and beat frequencies.\n\nMetiq copyright its authors. Licensed under the GNU General Public License, version 3 or later. Original source: https://github.com/metiq-xyz/android-app\nFull license: https://www.gnu.org/licenses/gpl-3.0.html</string>
+    <string name="licenses_metiq_body" translatable="false">Metiq+bb is a modified version of Metiq, first changed on 27 November 2026. Modifications include the name Metiq+bb, a logo derived from the Metiq mark, removal of the store-rating and donation prompts, adjustable binaural carrier and beat frequencies, and playing a binaural tone together with noise and ambience.\n\nMetiq copyright its authors. Licensed under the GNU General Public License, version 3 or later. Original source: https://github.com/metiq-xyz/android-app\nFull license: https://www.gnu.org/licenses/gpl-3.0.html</string>
     <string name="licenses_inter_title" translatable="false">Inter</string>
     <string name="licenses_inter_body" translatable="false">Variable font by Rasmus Andersson, used as the app\'s display + body typeface. Licensed under the SIL Open Font License 1.1. Full license text: https://openfontlicense.org</string>
     <string name="licenses_apache2_title" translatable="false">Apache License 2.0</string>

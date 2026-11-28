@@ -30,6 +30,7 @@
     <string name="binaural_ears">Gauche %1$.0f Hz · Droite %2$.1f Hz</string>
     <string name="binaural_custom">Personnalisé</string>
     <string name="binaural_custom_label">Binaural %1$.1f Hz</string>
+    <string name="dialog_ok">OK</string>
 
     <string name="color_pink">Rose</string>
     <string name="color_brown">Marron</string>
@@ -85,11 +86,11 @@
     <string name="settings_timer_save">Enregistrer les préréglages</string>
 
     <string name="settings_section_support">Support</string>
-    <string name="settings_rate_label">Évaluer BBaAN sur %1$s</string>
-    <string name="settings_donate_description">BBaAN est gratuit pour toujours. Un petit don nous aide à le maintenir ainsi.</string>
-    <string name="settings_donate_label">Soutenez BBaAN</string>
+    <string name="settings_rate_label">Évaluer Metiq+bb sur %1$s</string>
+    <string name="settings_donate_description">Metiq+bb est gratuit pour toujours. Un petit don nous aide à le maintenir ainsi.</string>
+    <string name="settings_donate_label">Soutenez Metiq+bb</string>
 
-    <string name="rate_prompt_title">Vous aimez BBaAN ?</string>
+    <string name="rate_prompt_title">Vous aimez Metiq+bb ?</string>
     <string name="rate_prompt_message">Notez sur %1$s ou faites un don pour le garder gratuit.</string>
     <string name="rate_prompt_cta">Évaluer</string>
     <string name="rate_prompt_feedback_cta">Avis</string>
@@ -102,7 +103,7 @@
     <string name="settings_about_fork_description">Version modifiée de Metiq, GPL-3.0 ou ultérieure. Appuyez pour ouvrir le code source d\'origine.</string>
     <string name="settings_about_open_licenses">Licences open-source</string>
     <string name="licenses_title">Licences open-source</string>
-    <string name="licenses_intro">BBaAN est construit sur le travail des autres. Leurs licences suivent.</string>
+    <string name="licenses_intro">Metiq+bb est construit sur le travail des autres. Leurs licences suivent.</string>
 
     <string name="mix_cabin">Chalet douillet</string>
     <string name="mix_beach">Plage tropicale</string>

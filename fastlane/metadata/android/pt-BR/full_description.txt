@@ -1,4 +1,4 @@
-O Metiq reproduz ruído colorido de alta qualidade — branco, rosa, marrom e cinza —, batidas binaurais e sons ambientes relaxantes para ajudar você a focar, estudar, meditar, adormecer ou se isolar do mundo com um ruído de fundo suave.
+O Metiq+bb reproduz ruído colorido de alta qualidade — branco, rosa, marrom e cinza —, batidas binaurais e sons ambientes relaxantes para ajudar você a focar, estudar, meditar, adormecer ou se isolar do mundo com um ruído de fundo suave.
 
 Abra, toque, ouça. O app é só isso.
 
@@ -28,6 +28,6 @@ Recursos
 • Sem anúncios. Sem rastreamento. Sem analytics. Sem SDKs de terceiros.
 • Tamanho mínimo, consumo mínimo de bateria.
 
-Se você quer uma máquina de ruído para o bebê dormir, um fundo calmo para estudar ou se concentrar, sons de tempestade e chuva para relaxar, ou sons constantes para dormir a noite toda — o Metiq mantém tudo simples.
+Se você quer uma máquina de ruído para o bebê dormir, um fundo calmo para estudar ou se concentrar, sons de tempestade e chuva para relaxar, ou sons constantes para dormir a noite toda — o Metiq+bb mantém tudo simples.
 
 Código aberto sob GPL v3. Código-fonte no GitHub: https://github.com/metiq-xyz/android-app

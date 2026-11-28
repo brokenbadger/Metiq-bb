@@ -1,7 +1,7 @@
-# Contributing to Metiq
+# Contributing to Metiq+bb
 
 Thanks for thinking about helping out! This document covers everything you need
-to know to get a local copy of Metiq running, and to find your way around the
+to know to get a local copy of Metiq+bb running, and to find your way around the
 codebase before you start hacking on it.
 
 If anything in here is unclear, please open an issue — that's almost always a

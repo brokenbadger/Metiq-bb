@@ -14,6 +14,7 @@ data class MetiqColorTokens(
     val scrim: Color,
     val ratingStar: Color,
     val logo: Color,
+    val highlight: Color,
     val accentHighlight: Color,
     val accentShade: Color,
     val disabledAlpha: Float,
@@ -55,10 +56,6 @@ object MetiqColors {
     private val AmbientCrickets = Color(0xFF8FAE3C)
     private val AmbientStream = Color(0xFF4FC3E8)
 
-    private val CategoryNoise = Color(0xFFCAE7F3)
-    private val CategoryAmbient = Color(0xFFDBF1B3)
-    private val CategoryBinaural = Color(0xFFABAAFE)
-
     private val BinauralDelta = Color(0xFF7B6CF6)
     private val BinauralTheta = Color(0xFF4C7BE8)
     private val BinauralAlpha = Color(0xFF2FA9A0)
@@ -76,7 +73,8 @@ object MetiqColors {
         sliderActiveFill = Color.White.copy(alpha = 0.55f),
         scrim = Color.Black,
         ratingStar = Color(0xFFFFC65A),
-        logo = Color(0xFFDBF1B3),
+        logo = Color.White,
+        highlight = AmbientSeawaves,
         accentHighlight = Color.White,
         accentShade = Color.Black,
         disabledAlpha = 0.5f,
@@ -98,9 +96,9 @@ object MetiqColors {
         ambientWind = AmbientWind,
         ambientCrickets = AmbientCrickets,
         ambientStream = AmbientStream,
-        categoryNoise = CategoryNoise,
-        categoryAmbient = CategoryAmbient,
-        categoryBinaural = CategoryBinaural,
+        categoryNoise = AmbientSeawaves,
+        categoryAmbient = AmbientSeawaves,
+        categoryBinaural = AmbientSeawaves,
     )
 
     val Light = MetiqColorTokens(
@@ -114,7 +112,8 @@ object MetiqColors {
         sliderActiveFill = Color.Black.copy(alpha = 0.55f),
         scrim = Color.Black,
         ratingStar = Color(0xFFFFC65A),
-        logo = Color(0xFFADC08B),
+        logo = Color(0xFF111827),
+        highlight = AmbientSeawaves,
         accentHighlight = Color.White,
         accentShade = Color.Black,
         disabledAlpha = 0.5f,
@@ -136,8 +135,8 @@ object MetiqColors {
         ambientWind = AmbientWind,
         ambientCrickets = AmbientCrickets,
         ambientStream = AmbientStream,
-        categoryNoise = CategoryNoise,
-        categoryAmbient = CategoryAmbient,
-        categoryBinaural = CategoryBinaural,
+        categoryNoise = AmbientSeawaves,
+        categoryAmbient = AmbientSeawaves,
+        categoryBinaural = AmbientSeawaves,
     )
 }

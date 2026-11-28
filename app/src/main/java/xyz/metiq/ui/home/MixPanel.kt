@@ -178,7 +178,7 @@ private fun NowPlayingRow(
                 .size(PLAY_BUTTON_SIZE)
                 .alpha(if (hasSounds) 1f else tokens.disabledAlpha)
                 .clip(CircleShape)
-                .background(tokens.logo)
+                .background(tokens.highlight)
                 .clickable(enabled = hasSounds, onClick = onPlayPause),
             contentAlignment = Alignment.Center,
         ) {
@@ -207,7 +207,7 @@ private fun NowPlayingRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 WaveBars(
                     animating = showPause,
-                    color = tokens.logo,
+                    color = tokens.highlight,
                     modifier = Modifier.size(width = 12.dp, height = 14.dp),
                 )
                 Spacer(Modifier.width(8.dp))
@@ -286,7 +286,7 @@ private fun QuickMixChip(
 ) {
     val tokens = LocalMetiqColors.current
     val container by animateColorAsState(
-        targetValue = if (active) tokens.textPrimary else tokens.subtleFill,
+        targetValue = if (active) tokens.highlight else tokens.subtleFill,
         animationSpec = tween(300),
         label = "quickMixContainer",
     )

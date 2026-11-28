@@ -2,5 +2,5 @@
 <resources>
     <string name="rate_prompt_message">Mettez une étoile sur GitHub, dites ce qui manque ou faites un don.</string>
     <string name="rate_prompt_cta">Étoiler</string>
-    <string name="settings_rate_label">Mettez une étoile à BBaAN sur GitHub</string>
+    <string name="settings_rate_label">Mettez une étoile à Metiq+bb sur GitHub</string>
 </resources>

@@ -44,16 +44,16 @@ class EnginePlayer(
     }
 
     override fun getState(): State {
-        val title = activeLabel ?: "BBaAN"
+        val title = activeLabel ?: "Metiq+bb"
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
-            .setArtist("BBaAN")
+            .setArtist("Metiq+bb")
             .setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
             .build()
-        val item = MediaItemData.Builder("metiq")
+        val item = MediaItemData.Builder("metiq-bb")
             .setMediaItem(
                 MediaItem.Builder()
-                    .setMediaId("metiq")
+                    .setMediaId("metiq-bb")
                     .setMediaMetadata(metadata)
                     .build()
             )

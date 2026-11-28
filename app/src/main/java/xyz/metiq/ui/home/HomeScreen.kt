@@ -16,7 +16,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,8 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -228,6 +230,7 @@ fun HomeScreen(
                 levels = playback.levels,
                 carrierHz = playback.carrierHz,
                 beatHz = playback.beatHz,
+                customBeatHz = playback.customBeatHz,
                 onCarrier = playback::setCarrier,
                 onBeat = playback::setBeat,
                 onTuningSettled = playback::settleTuning,
@@ -398,14 +401,30 @@ private fun SoundsCardContent(
                 .padding(top = 12.dp, start = 14.dp, end = 14.dp)
                 .height(48.dp),
         ) {
-            Image(
-                painter = painterResource(R.drawable.logo_metiq),
-                contentDescription = stringResource(R.string.app_name),
-                colorFilter = ColorFilter.tint(tokens.logo),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .height(32.dp),
-            )
+            Row(
+                modifier = Modifier.align(Alignment.Center),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.logo_mark),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    colorFilter = ColorFilter.tint(tokens.logo),
+                    modifier = Modifier
+                        .height(22.dp)
+                        .aspectRatio(368f / 258f),
+                )
+                Text(
+                    text = stringResource(R.string.app_name),
+                    color = tokens.logo,
+                    style = TextStyle(
+                        fontFamily = Inter,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+            }
             IconButton(
                 onClick = onOpenSettings,
                 modifier = Modifier.align(Alignment.CenterEnd),
@@ -423,6 +442,7 @@ private fun SoundsCardContent(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
+            val tinyScreen = isTinyScreen()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -430,11 +450,11 @@ private fun SoundsCardContent(
                     .padding(
                         start = CONTENT_HORIZONTAL_PADDING,
                         end = CONTENT_HORIZONTAL_PADDING,
-                        top = 32.dp,
+                        top = if (tinyScreen) 4.dp else 32.dp,
                         bottom = 16.dp,
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = if (tinyScreen) Arrangement.Top else Arrangement.Center,
             ) {
                 CategoryGrid(levels = levels, onSelect = onSelectCategory)
             }
@@ -468,13 +488,7 @@ private fun MixParticles(levels: Map<String, Float>, visible: Boolean, modifier:
     if (visible && levels.isNotEmpty()) {
         val perLayer = (PARTICLE_TOTAL / levels.size).coerceAtLeast(1)
         layers = levels.keys.sorted().map { id ->
-            val color = when {
-                id == "white" -> tokens.textPrimary
-                NOISE_COLORS.any { it.id == id } -> noiseColorFor(id)
-                isBinauralKey(id) -> lerp(binauralAccentFor(id), tokens.accentHighlight, 0.40f)
-                else -> lerp(ambientAccentFor(id), tokens.accentHighlight, 0.40f)
-            }
-            ParticleLayer(color = color, count = perLayer, seed = id.hashCode().toLong())
+            ParticleLayer(color = tokens.textPrimary, count = perLayer, seed = id.hashCode().toLong())
         }
     }
     if (alpha > 0f) {

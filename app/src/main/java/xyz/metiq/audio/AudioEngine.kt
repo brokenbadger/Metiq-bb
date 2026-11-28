@@ -15,10 +15,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.coroutineContext
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -26,13 +28,13 @@ import kotlin.math.sqrt
 private const val TAG = "AudioEngine"
 private const val FADE_STEP_MS = 10L
 private const val MAX_FADE_MILLIS = 30_000L
-private const val NOISE_BLOCK_FRAMES = 1024
-private const val BUFFER_BLOCKS = 16
+private const val BUFFER_BLOCKS = 4
 private const val WARMTH_GLIDE = 0.2f
 private const val SYNTH_SAMPLE_RATE = 48000
 private const val SYNTH_BLOCK_FRAMES = 1024
 private const val SYNTH_GLIDE = 0.08
 private const val SYNTH_AMPLITUDE = 0.5
+private const val SYNTH_GAIN_SMOOTH_SEC = 0.015
 
 const val BINAURAL_ID = "binaural"
 const val BINAURAL_CARRIER_MIN_HZ = 100f
@@ -44,22 +46,56 @@ const val BINAURAL_DEFAULT_BEAT_HZ = 10f
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AudioEngine(private val context: Context) {
-    private data class Layer(
-        val track: AudioTrack,
+    private class Layer(
         var volume: Float,
         val warmthEligible: Boolean,
-        val feeder: Job? = null,
+        val pcm: Pcm?,
     ) {
         @Volatile
         var fadeFactor: Float = 1f
         var fadeJob: Job? = null
+        var pos: Int = 0
+        var curGain: Double = 0.0
+        var fc: Float = 18000f
+        var bypassed: Boolean = false
+        var b0 = 0.0
+        var b1 = 0.0
+        var b2 = 0.0
+        var a1 = 0.0
+        var a2 = 0.0
+        val x1 = DoubleArray(2)
+        val x2 = DoubleArray(2)
+        val y1 = DoubleArray(2)
+        val y2 = DoubleArray(2)
+        var phaseL = 0.0
+        var phaseR = 0.0
+        var curCarrier = 0.0
+        var curBeat = 0.0
+
+        val isSynth: Boolean get() = pcm == null
     }
 
     private val layers = ConcurrentHashMap<String, Layer>()
+    private val dying = ConcurrentLinkedQueue<Layer>()
     private val startJobs = ConcurrentHashMap<String, Job>()
+    private val mixerPcm = ConcurrentHashMap<String, Pcm>()
     private val feederScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var masterVolume: Float = 1f
     private val fadeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+    private val mixLock = Any()
+    private var mixJob: Job? = null
+
+    @Volatile
+    private var mixTrack: AudioTrack? = null
+
+    @Volatile
+    private var masterVolume: Float = 1f
+
+    @Volatile
+    private var outputDuck: Float = 1f
+
+    @Volatile
+    private var playbackPaused: Boolean = false
+
     private var fadeJob: Job? = null
 
     @Volatile
@@ -72,6 +108,9 @@ class AudioEngine(private val context: Context) {
     private var beatHz: Float = BINAURAL_DEFAULT_BEAT_HZ
 
     @Volatile
+    private var pendingBinauralVolume: Float? = null
+
+    @Volatile
     private var fadeMillis: Long = 0L
 
     @Volatile
@@ -79,14 +118,13 @@ class AudioEngine(private val context: Context) {
 
     private fun fadeSteps(ms: Long = fadeMillis): Int = (ms / FADE_STEP_MS).toInt()
 
-
     private fun fadeInGain(progress: Float): Float = sqrt(progress.coerceIn(0f, 1f))
 
     private fun fadeOutGain(progress: Float): Float =
         if (progress >= 1f) 0f else 10f.pow(-3f * progress.coerceAtLeast(0f))
 
-    private fun appliedVolume(l: Layer): Float =
-        (l.volume * masterVolume * l.fadeFactor).coerceIn(0f, 1f)
+    private fun Layer.audibleGain(): Float =
+        (volume * masterVolume * fadeFactor * outputDuck).coerceIn(0f, 1f)
 
     fun startLayer(
         id: String,
@@ -103,159 +141,22 @@ class AudioEngine(private val context: Context) {
             } catch (_: Throwable) {
                 return@launch
             }
-            val track = try {
-                withContext(Dispatchers.IO) { buildStreamTrack(pcm, 0f) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                Log.w(TAG, "Could not create AudioTrack for layer $id", e)
-                return@launch
-            }
-            if (!isActive) {
-                runCatching { track.release() }
-                return@launch
-            }
-            val feeder = launchFeeder(track, pcm, filtered = warmthEligible)
-            val layer = Layer(track, volume, warmthEligible, feeder)
+            if (!isActive) return@launch
+            val mixed = mixerPcm.computeIfAbsent(id) { toMixerPcm(pcm) }
+            val layer = Layer(volume, warmthEligible, mixed)
             layer.fadeFactor = 0f
+            if (!isActive) return@launch
             layers[id] = layer
+            if (!isActive) {
+                layers.remove(id, layer)
+                return@launch
+            }
+            ensureMixer()
             rampIn(layer)
         }
         job.invokeOnCompletion { startJobs.remove(id, job) }
         startJobs[id] = job
     }
-
-    private fun rampIn(l: Layer): Job {
-        l.fadeJob?.cancel()
-        val job = fadeScope.launch {
-            val from = l.fadeFactor
-            val steps = fadeSteps()
-            for (i in 1..steps) {
-                l.fadeFactor = from + (1f - from) * fadeInGain(i.toFloat() / steps)
-                runCatching { l.track.setVolume(appliedVolume(l)) }
-                delay(FADE_STEP_MS)
-            }
-            l.fadeFactor = 1f
-            runCatching { l.track.setVolume(appliedVolume(l)) }
-        }
-        l.fadeJob = job
-        return job
-    }
-
-    private fun warmthCutoffHz(w: Float): Float {
-        val fMax = 18000.0
-        val fMin = 2200.0
-        return (fMax * (fMin / fMax).pow(w.coerceIn(0f, 1f).toDouble())).toFloat()
-    }
-
-    private fun buildStreamTrack(pcm: Pcm, effective: Float): AudioTrack {
-        val minBuf = AudioTrack.getMinBufferSize(
-            pcm.sampleRate, pcm.channelMask, AudioFormat.ENCODING_PCM_16BIT,
-        )
-        val desired = NOISE_BLOCK_FRAMES * pcm.channelCount * 2 * BUFFER_BLOCKS
-        val t = buildTrack(pcm.sampleRate, pcm.channelMask, maxOf(minBuf, desired), stream = true)
-        t.setVolume(effective)
-        return t
-    }
-
-    private fun launchFeeder(track: AudioTrack, pcm: Pcm, filtered: Boolean): Job =
-        feederScope.launch {
-            val src = pcm.data
-            val ch = pcm.channelCount
-            val frames = src.size / ch
-            if (frames == 0) {
-                runCatching { track.release() }
-                return@launch
-            }
-            val sr = pcm.sampleRate
-            val fcMax = (sr * 0.45f)
-            val block = NOISE_BLOCK_FRAMES
-            val total = block * ch
-            val buf = ShortArray(total)
-            val x1 = DoubleArray(ch); val x2 = DoubleArray(ch)
-            val y1 = DoubleArray(ch); val y2 = DoubleArray(ch)
-            var fc = warmthCutoffHz(warmth).coerceIn(2200f, fcMax)
-            var b0 = 0.0; var b1 = 0.0; var b2 = 0.0; var a1 = 0.0; var a2 = 0.0
-            
-            fun recompute(f: Double) {
-                val w0 = 2.0 * PI * f / sr
-                val cw = cos(w0)
-                val alpha = sin(w0) / (2.0 * 0.70710678)
-                val a0 = 1.0 + alpha
-                b0 = ((1.0 - cw) / 2.0) / a0
-                b1 = (1.0 - cw) / a0
-                b2 = b0
-                a1 = (-2.0 * cw) / a0
-                a2 = (1.0 - alpha) / a0
-            }
-            
-            var pos = 0
-            var started = false
-            var bypassed = false
-            val previousPriority = Process.getThreadPriority(Process.myTid())
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-
-            fun copyBlock() {
-                var f = 0
-                while (f < block) {
-                    val n = minOf(block - f, frames - pos)
-                    System.arraycopy(src, pos * ch, buf, f * ch, n * ch)
-                    pos += n
-                    f += n
-                    if (pos >= frames) pos = 0
-                }
-            }
-
-            try {
-                while (isActive) {
-                    if (filtered) {
-                        val target = warmthCutoffHz(warmth).coerceIn(2200f, fcMax)
-                        fc += (target - fc) * WARMTH_GLIDE
-                        if (warmth == 0f && target - fc < 1f) {
-                            bypassed = true
-                            copyBlock()
-                        } else {
-                            if (bypassed) {
-                                val base = pos * ch
-                                for (c in 0 until ch) {
-                                    val x0 = src[base + c].toDouble()
-                                    x1[c] = x0; x2[c] = x0; y1[c] = x0; y2[c] = x0
-                                }
-                                bypassed = false
-                            }
-                            recompute(fc.toDouble())
-                            for (f in 0 until block) {
-                                val base = pos * ch
-                                for (c in 0 until ch) {
-                                    val x0 = src[base + c].toDouble()
-                                    val y0 = b0 * x0 + b1 * x1[c] + b2 * x2[c] - a1 * y1[c] - a2 * y2[c]
-                                    x2[c] = x1[c]; x1[c] = x0; y2[c] = y1[c]; y1[c] = y0
-                                    buf[f * ch + c] = y0.coerceIn(-32768.0, 32767.0).toInt().toShort()
-                                }
-                                pos++
-                                if (pos >= frames) pos = 0
-                            }
-                        }
-                    } else {
-                        copyBlock()
-                    }
-                    var off = 0
-                    while (off < total && isActive) {
-                        val n = track.write(buf, off, total - off, AudioTrack.WRITE_BLOCKING)
-                        if (n < 0) return@launch
-                        off += n
-                        if (!started && off > 0) {
-                            track.play()
-                            started = true
-                        }
-                    }
-                }
-            } finally {
-                Process.setThreadPriority(previousPriority)
-                runCatching { track.stop() }
-                runCatching { track.release() }
-            }
-        }
 
     fun setWarmth(value: Float) {
         warmth = value.coerceIn(0f, 1f)
@@ -280,161 +181,100 @@ class AudioEngine(private val context: Context) {
         val id = BINAURAL_ID
         if (layers.containsKey(id) || startJobs.containsKey(id)) return
         val job = feederScope.launch {
-            val track = try {
-                withContext(Dispatchers.IO) { buildSynthTrack() }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                Log.w(TAG, "Could not create AudioTrack for binaural layer", e)
-                return@launch
-            }
-            if (!isActive) {
-                runCatching { track.release() }
-                return@launch
-            }
-            val feeder = launchSynthFeeder(track)
-            val layer = Layer(track, volume, warmthEligible = false, feeder = feeder)
+            if (!isActive) return@launch
+            val vol = pendingBinauralVolume ?: volume
+            pendingBinauralVolume = null
+            val layer = Layer(vol, warmthEligible = false, pcm = null)
+            layer.curCarrier = carrierHz.toDouble()
+            layer.curBeat = beatHz.toDouble()
             layer.fadeFactor = 0f
+            pendingBinauralVolume?.let {
+                layer.volume = it
+                pendingBinauralVolume = null
+            }
+            if (!isActive) return@launch
             layers[id] = layer
+            if (!isActive) {
+                layers.remove(id, layer)
+                return@launch
+            }
+            ensureMixer()
             rampIn(layer)
         }
         job.invokeOnCompletion { startJobs.remove(id, job) }
         startJobs[id] = job
     }
 
-    private fun buildSynthTrack(): AudioTrack {
-        val minBuf = AudioTrack.getMinBufferSize(
-            SYNTH_SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT,
-        )
-        val desired = SYNTH_BLOCK_FRAMES * 2 * 2 * BUFFER_BLOCKS // frames * stereo * 16-bit * headroom
-        val t = buildTrack(
-            SYNTH_SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, maxOf(minBuf, desired), stream = true,
-        )
-        t.setVolume(0f)
-        return t
-    }
-
-    private fun launchSynthFeeder(track: AudioTrack): Job =
-        feederScope.launch {
-            val sr = SYNTH_SAMPLE_RATE
-            val block = SYNTH_BLOCK_FRAMES
-            val total = block * 2
-            val buf = ShortArray(total)
-            val amp = SYNTH_AMPLITUDE * Short.MAX_VALUE
-            val twoPi = 2.0 * PI
-            var phaseL = 0.0
-            var phaseR = 0.0
-            var curCarrier = carrierHz.toDouble()
-            var curBeat = beatHz.toDouble()
-            var started = false
-            val previousPriority = Process.getThreadPriority(Process.myTid())
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-            try {
-                while (isActive) {
-                    curCarrier += (carrierHz - curCarrier) * SYNTH_GLIDE
-                    curBeat += (beatHz - curBeat) * SYNTH_GLIDE
-                    val incL = twoPi * curCarrier / sr
-                    val incR = twoPi * (curCarrier + curBeat) / sr
-                    for (f in 0 until block) {
-                        buf[f * 2] = (sin(phaseL) * amp).toInt().toShort()
-                        buf[f * 2 + 1] = (sin(phaseR) * amp).toInt().toShort()
-                        phaseL += incL; if (phaseL >= twoPi) phaseL -= twoPi
-                        phaseR += incR; if (phaseR >= twoPi) phaseR -= twoPi
-                    }
-                    var off = 0
-                    while (off < total && isActive) {
-                        val n = track.write(buf, off, total - off, AudioTrack.WRITE_BLOCKING)
-                        if (n < 0) return@launch
-                        off += n
-                        if (!started && off > 0) {
-                            track.play()
-                            started = true
-                        }
-                    }
-                }
-            } finally {
-                Process.setThreadPriority(previousPriority)
-                runCatching { track.stop() }
-                runCatching { track.release() }
-            }
-        }
-
     fun stopLayer(id: String, fadeMs: Long = fadeMillis) {
         startJobs.remove(id)?.cancel()
         val l = layers.remove(id) ?: return
         l.fadeJob?.cancel()
-        fadeScope.launch {
+        val steps = fadeSteps(fadeMs)
+        if (steps <= 0) {
+            l.fadeFactor = 0f
+            return
+        }
+        dying.add(l)
+        l.fadeJob = fadeScope.launch {
             val from = l.fadeFactor
-            val steps = fadeSteps(fadeMs)
             for (i in 1..steps) {
                 l.fadeFactor = from * fadeOutGain(i.toFloat() / steps)
-                runCatching { l.track.setVolume(appliedVolume(l)) }
                 delay(FADE_STEP_MS)
             }
-            if (l.feeder != null) {
-                l.feeder.cancel()
-            } else {
-                runCatching { l.track.stop() }
-                runCatching { l.track.release() }
-            }
+            l.fadeFactor = 0f
+            dying.remove(l)
         }
     }
 
     fun setLayerVolume(id: String, volume: Float) {
+        if (id == BINAURAL_ID && !layers.containsKey(id)) {
+            pendingBinauralVolume = volume
+            return
+        }
         val l = layers[id] ?: return
         l.volume = volume
-        l.track.setVolume(appliedVolume(l))
     }
 
     fun setMasterVolume(volume: Float) {
         masterVolume = volume.coerceIn(0f, 1f)
-        for ((_, l) in layers) {
-            l.track.setVolume(appliedVolume(l))
-        }
     }
 
     fun pauseAll(fade: Boolean = true) {
         fadeJob?.cancel()
+        playbackPaused = true
         if (!fade) {
-            for ((_, l) in layers) runCatching { l.track.pause() }
+            outputDuck = 0f
+            runCatching { mixTrack?.pause() }
             return
         }
         fadeJob = fadeScope.launch {
             val steps = fadeSteps()
             for (i in 1..steps) {
-                val factor = fadeOutGain(i.toFloat() / steps)
-                for ((_, l) in layers) {
-                    runCatching { l.track.setVolume(appliedVolume(l) * factor) }
-                }
+                outputDuck = fadeOutGain(i.toFloat() / steps)
                 delay(FADE_STEP_MS)
             }
-            for ((_, l) in layers) {
-                runCatching { l.track.pause() }
-                runCatching { l.track.setVolume(appliedVolume(l)) }
-            }
+            outputDuck = 0f
+            runCatching { mixTrack?.pause() }
         }
     }
 
     fun resumeAll() {
         fadeJob?.cancel()
+        playbackPaused = false
         fadeJob = fadeScope.launch {
-            for ((_, l) in layers) {
-                runCatching {
-                    l.track.setVolume(0f)
-                    l.track.play()
-                }
-            }
             val steps = fadeSteps()
+            if (steps <= 0) {
+                outputDuck = 1f
+                runCatching { mixTrack?.play() }
+                return@launch
+            }
+            outputDuck = 0f
+            runCatching { mixTrack?.play() }
             for (i in 1..steps) {
-                val factor = fadeInGain(i.toFloat() / steps)
-                for ((_, l) in layers) {
-                    runCatching { l.track.setVolume(appliedVolume(l) * factor) }
-                }
+                outputDuck = fadeInGain(i.toFloat() / steps)
                 delay(FADE_STEP_MS)
             }
-            for ((_, l) in layers) {
-                runCatching { l.track.setVolume(appliedVolume(l)) }
-            }
+            outputDuck = 1f
         }
     }
 
@@ -442,16 +282,11 @@ class AudioEngine(private val context: Context) {
         fadeJob?.cancel()
         startJobs.values.forEach { it.cancel() }
         startJobs.clear()
-        for ((_, l) in layers) {
-            l.fadeJob?.cancel()
-            if (l.feeder != null) {
-                l.feeder.cancel()
-            } else {
-                runCatching { l.track.stop() }
-                runCatching { l.track.release() }
-            }
-        }
+        layers.values.forEach { it.fadeJob?.cancel() }
+        dying.forEach { it.fadeJob?.cancel() }
         layers.clear()
+        dying.clear()
+        mixJob?.cancel()
     }
 
     fun activeLayerIds(): Set<String> = layers.keys.toSet()
@@ -462,20 +297,242 @@ class AudioEngine(private val context: Context) {
         layers.keys.toList().forEach { stopLayer(it, timerFadeMillis) }
     }
 
-    private fun buildTrack(
-        sampleRate: Int,
-        channelMask: Int,
-        bufferBytes: Int,
-        stream: Boolean = false,
-    ): AudioTrack {
-        val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
-        val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .setSampleRate(sampleRate).setChannelMask(channelMask).build()
-        val mode = if (stream) AudioTrack.MODE_STREAM else AudioTrack.MODE_STATIC
-        return AudioTrack.Builder().setAudioAttributes(attrs).setAudioFormat(format)
-            .setBufferSizeInBytes(bufferBytes).setTransferMode(mode)
-            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_POWER_SAVING)
+    private fun rampIn(l: Layer): Job {
+        l.fadeJob?.cancel()
+        val job = fadeScope.launch {
+            val from = l.fadeFactor
+            val steps = fadeSteps()
+            for (i in 1..steps) {
+                l.fadeFactor = from + (1f - from) * fadeInGain(i.toFloat() / steps)
+                delay(FADE_STEP_MS)
+            }
+            l.fadeFactor = 1f
+        }
+        l.fadeJob = job
+        return job
+    }
+
+    private fun ensureMixer() {
+        synchronized(mixLock) {
+            if (mixJob?.isActive == true) return
+            mixJob = feederScope.launch {
+                runMixer(coroutineContext[Job]!!)
+            }
+        }
+    }
+
+    private suspend fun runMixer(job: Job) {
+        val track = try {
+            buildMixerTrack()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Log.w(TAG, "Could not create mix AudioTrack", e)
+            synchronized(mixLock) { if (mixJob === job) mixJob = null }
+            return
+        }
+        mixTrack = track
+        val block = SYNTH_BLOCK_FRAMES
+        val buf = ShortArray(block * 2)
+        val acc = FloatArray(block * 2)
+        val gainGlide = 1.0 - exp(-1.0 / (SYNTH_SAMPLE_RATE * SYNTH_GAIN_SMOOTH_SEC))
+        var started = false
+        val previousPriority = Process.getThreadPriority(Process.myTid())
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+        try {
+            while (job.isActive) {
+                val snapshot = ArrayList<Layer>(layers.size + dying.size)
+                snapshot.addAll(layers.values)
+                snapshot.addAll(dying)
+                if (snapshot.isEmpty()) {
+                    var leave = false
+                    synchronized(mixLock) {
+                        if (layers.isEmpty() && dying.isEmpty()) {
+                            if (mixJob === job) mixJob = null
+                            leave = true
+                        }
+                    }
+                    if (leave) break
+                    continue
+                }
+                java.util.Arrays.fill(acc, 0f)
+                for (layer in snapshot) {
+                    if (layer.isSynth) renderSynth(layer, acc, block, gainGlide)
+                    else renderPcm(layer, acc, block, gainGlide)
+                }
+                for (i in acc.indices) {
+                    buf[i] = acc[i].coerceIn(-32768f, 32767f).toInt().toShort()
+                }
+                var off = 0
+                while (off < buf.size && job.isActive) {
+                    val n = track.write(buf, off, buf.size - off, AudioTrack.WRITE_BLOCKING)
+                    if (n < 0) return
+                    off += n
+                    if (!started && off > 0) {
+                        started = true
+                        if (!playbackPaused) track.play()
+                    }
+                }
+            }
+        } finally {
+            Process.setThreadPriority(previousPriority)
+            if (mixTrack === track) mixTrack = null
+            runCatching { track.stop() }
+            runCatching { track.release() }
+            synchronized(mixLock) { if (mixJob === job) mixJob = null }
+        }
+    }
+
+    private fun renderPcm(l: Layer, acc: FloatArray, block: Int, gainGlide: Double) {
+        val src = l.pcm?.data ?: return
+        val frames = src.size / 2
+        if (frames == 0) return
+        if (l.warmthEligible) prepareWarmth(l)
+        val target = l.audibleGain().toDouble()
+        val filter = l.warmthEligible && !l.bypassed
+        for (f in 0 until block) {
+            val base = l.pos * 2
+            var left = src[base].toDouble()
+            var right = src[base + 1].toDouble()
+            if (filter) {
+                left = biquad(l, 0, left)
+                right = biquad(l, 1, right)
+            }
+            l.pos++
+            if (l.pos >= frames) l.pos = 0
+            l.curGain += (target - l.curGain) * gainGlide
+            val g = l.curGain.toFloat()
+            acc[f * 2] += (left * g).toFloat()
+            acc[f * 2 + 1] += (right * g).toFloat()
+        }
+    }
+
+    private fun renderSynth(l: Layer, acc: FloatArray, block: Int, gainGlide: Double) {
+        val sr = SYNTH_SAMPLE_RATE
+        val amp = SYNTH_AMPLITUDE * Short.MAX_VALUE
+        val twoPi = 2.0 * PI
+        l.curCarrier += (carrierHz - l.curCarrier) * SYNTH_GLIDE
+        l.curBeat += (beatHz - l.curBeat) * SYNTH_GLIDE
+        val incL = twoPi * l.curCarrier / sr
+        val incR = twoPi * (l.curCarrier + l.curBeat) / sr
+        val target = l.audibleGain().toDouble()
+        for (f in 0 until block) {
+            l.curGain += (target - l.curGain) * gainGlide
+            val scale = amp * l.curGain
+            acc[f * 2] += (sin(l.phaseL) * scale).toFloat()
+            acc[f * 2 + 1] += (sin(l.phaseR) * scale).toFloat()
+            l.phaseL += incL
+            if (l.phaseL >= twoPi) l.phaseL -= twoPi
+            l.phaseR += incR
+            if (l.phaseR >= twoPi) l.phaseR -= twoPi
+        }
+    }
+
+    private fun prepareWarmth(l: Layer) {
+        val src = l.pcm?.data ?: return
+        if (src.size < 2) return
+        val fcMax = SYNTH_SAMPLE_RATE * 0.45f
+        val target = warmthCutoffHz(warmth).coerceIn(2200f, fcMax)
+        l.fc += (target - l.fc) * WARMTH_GLIDE
+        if (warmth == 0f && target - l.fc < 1f) {
+            l.bypassed = true
+            return
+        }
+        if (l.bypassed) {
+            val base = l.pos * 2
+            for (c in 0 until 2) {
+                val x0 = src[base + c].toDouble()
+                l.x1[c] = x0
+                l.x2[c] = x0
+                l.y1[c] = x0
+                l.y2[c] = x0
+            }
+            l.bypassed = false
+        }
+        val w0 = 2.0 * PI * l.fc / SYNTH_SAMPLE_RATE
+        val cw = cos(w0)
+        val alpha = sin(w0) / (2.0 * 0.70710678)
+        val a0 = 1.0 + alpha
+        l.b0 = ((1.0 - cw) / 2.0) / a0
+        l.b1 = (1.0 - cw) / a0
+        l.b2 = l.b0
+        l.a1 = (-2.0 * cw) / a0
+        l.a2 = (1.0 - alpha) / a0
+    }
+
+    private fun biquad(l: Layer, channel: Int, x0: Double): Double {
+        val y0 = l.b0 * x0 + l.b1 * l.x1[channel] + l.b2 * l.x2[channel] -
+            l.a1 * l.y1[channel] - l.a2 * l.y2[channel]
+        val yq = y0.coerceIn(-32768.0, 32767.0)
+        l.x2[channel] = l.x1[channel]
+        l.x1[channel] = x0
+        l.y2[channel] = l.y1[channel]
+        l.y1[channel] = yq
+        return yq
+    }
+
+    private fun warmthCutoffHz(w: Float): Float {
+        val fMax = 18000.0
+        val fMin = 2200.0
+        return (fMax * (fMin / fMax).pow(w.coerceIn(0f, 1f).toDouble())).toFloat()
+    }
+
+    /**
+     * The headset mixer on this device accepts one stereo stream. A mono track,
+     * or a second stream, is opened on an exclusive output and replaces whatever
+     * was already playing. Fold every layer into 48 kHz stereo and sum them here.
+     */
+    private fun toMixerPcm(pcm: Pcm): Pcm {
+        if (pcm.sampleRate == SYNTH_SAMPLE_RATE && pcm.channelCount == 2) return pcm
+        val ch = pcm.channelCount
+        val srcFrames = if (ch == 0) 0 else pcm.data.size / ch
+        if (srcFrames <= 0) {
+            return Pcm(ShortArray(0), SYNTH_SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, 2)
+        }
+        val dstFrames = maxOf(1, ((srcFrames.toLong() * SYNTH_SAMPLE_RATE) / pcm.sampleRate).toInt())
+        val out = ShortArray(dstFrames * 2)
+        val step = pcm.sampleRate.toDouble() / SYNTH_SAMPLE_RATE
+        var pos = 0.0
+        for (i in 0 until dstFrames) {
+            val i0 = pos.toInt().coerceIn(0, srcFrames - 1)
+            val i1 = (i0 + 1).coerceAtMost(srcFrames - 1)
+            val frac = pos - i0
+            val l0 = pcm.data[i0 * ch].toDouble()
+            val l1 = pcm.data[i1 * ch].toDouble()
+            val left = l0 + (l1 - l0) * frac
+            val r0 = if (ch == 1) l0 else pcm.data[i0 * ch + 1].toDouble()
+            val r1 = if (ch == 1) l1 else pcm.data[i1 * ch + 1].toDouble()
+            val right = r0 + (r1 - r0) * frac
+            out[i * 2] = left.coerceIn(-32768.0, 32767.0).toInt().toShort()
+            out[i * 2 + 1] = right.coerceIn(-32768.0, 32767.0).toInt().toShort()
+            pos += step
+        }
+        return Pcm(out, SYNTH_SAMPLE_RATE, AudioFormat.CHANNEL_OUT_STEREO, 2)
+    }
+
+    private fun buildMixerTrack(): AudioTrack {
+        val minBuf = AudioTrack.getMinBufferSize(
+            SYNTH_SAMPLE_RATE,
+            AudioFormat.CHANNEL_OUT_STEREO,
+            AudioFormat.ENCODING_PCM_16BIT,
+        )
+        val desired = SYNTH_BLOCK_FRAMES * 2 * 2 * BUFFER_BLOCKS
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
+        val format = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(SYNTH_SAMPLE_RATE)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+            .build()
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(attrs)
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(maxOf(minBuf, desired))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        track.setVolume(1f)
+        return track
     }
 }

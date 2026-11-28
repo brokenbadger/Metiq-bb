@@ -30,6 +30,7 @@
     <string name="binaural_ears">Izquierda %1$.0f Hz · Derecha %2$.1f Hz</string>
     <string name="binaural_custom">Personalizado</string>
     <string name="binaural_custom_label">Binaural %1$.1f Hz</string>
+    <string name="dialog_ok">Aceptar</string>
 
     <string name="color_pink">Rosa</string>
     <string name="color_brown">Marrón</string>
@@ -85,11 +86,11 @@
     <string name="settings_timer_save">Guardar preajustes</string>
 
     <string name="settings_section_support">Apoyo</string>
-    <string name="settings_rate_label">Valora BBaAN en %1$s</string>
-    <string name="settings_donate_description">BBaAN es gratis para siempre. Una pequeña propina lo mantiene así.</string>
-    <string name="settings_donate_label">Apoya a BBaAN</string>
+    <string name="settings_rate_label">Valora Metiq+bb en %1$s</string>
+    <string name="settings_donate_description">Metiq+bb es gratis para siempre. Una pequeña propina lo mantiene así.</string>
+    <string name="settings_donate_label">Apoya a Metiq+bb</string>
 
-    <string name="rate_prompt_title">¿Te gusta BBaAN?</string>
+    <string name="rate_prompt_title">¿Te gusta Metiq+bb?</string>
     <string name="rate_prompt_message">Valora en %1$s o dona para mantenerlo gratis.</string>
     <string name="rate_prompt_cta">Valorar</string>
     <string name="rate_prompt_feedback_cta">Opinión</string>
@@ -102,7 +103,7 @@
     <string name="settings_about_fork_description">Versión modificada de Metiq, GPL-3.0 o posterior. Toca para abrir el código original.</string>
     <string name="settings_about_open_licenses">Licencias de código abierto</string>
     <string name="licenses_title">Licencias de código abierto</string>
-    <string name="licenses_intro">BBaAN se basa en el trabajo de otros. Sus licencias siguen.</string>
+    <string name="licenses_intro">Metiq+bb se basa en el trabajo de otros. Sus licencias siguen.</string>
 
     <string name="mix_cabin">Cabaña acogedora</string>
     <string name="mix_beach">Playa tropical</string>

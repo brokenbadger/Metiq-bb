@@ -3,5 +3,5 @@
 <resources>
     <string name="rate_prompt_message">Star us on GitHub, tell us what you miss, or donate.</string>
     <string name="rate_prompt_cta">Star</string>
-    <string name="settings_rate_label">Star BBaAN on GitHub</string>
+    <string name="settings_rate_label">Star Metiq+bb on GitHub</string>
 </resources>

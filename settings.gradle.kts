@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BBaAN"
+rootProject.name = "Metiq+bb"
 include(":app")

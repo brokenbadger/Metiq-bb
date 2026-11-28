@@ -80,6 +80,7 @@ import xyz.metiq.Settings
 import xyz.metiq.StartupScreen
 import xyz.metiq.ThemePreference
 import xyz.metiq.clampFadeSeconds
+import xyz.metiq.ui.home.sliderSizes
 import xyz.metiq.ui.theme.LocalMetiqColors
 import xyz.metiq.ui.theme.MetiqTheme
 import xyz.metiq.ui.theme.Inter
@@ -603,10 +604,11 @@ private fun ThinSlider(
     val inactive = tokens.subtleFill
     val activeFill = tokens.sliderActiveFill
     val thumbColor = tokens.textPrimary
+    val sizes = sliderSizes(WARMTH_THUMB_SIZE, WARMTH_TRACK_HEIGHT)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(WARMTH_THUMB_SIZE)
+            .height(sizes.touch)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
                     onValue((offset.x / size.width).coerceIn(0f, 1f))
@@ -626,9 +628,9 @@ private fun ThinSlider(
         Canvas(modifier = Modifier.matchParentSize()) {
             val w = size.width
             val cy = size.height / 2f
-            val barH = WARMTH_TRACK_HEIGHT.toPx()
+            val barH = sizes.track.toPx()
             val corner = CornerRadius(barH / 2f, barH / 2f)
-            val thumbR = WARMTH_THUMB_SIZE.toPx() / 2f
+            val thumbR = sizes.thumb.toPx() / 2f
             val thumbX = (value * w).coerceIn(thumbR, w - thumbR)
             drawRoundRect(
                 color = inactive,

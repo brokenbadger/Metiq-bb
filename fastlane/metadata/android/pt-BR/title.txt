@@ -1,1 +1,1 @@
-BBaAN: batidas binaurais e ruído
+Metiq+bb: batidas binaurais e ruído

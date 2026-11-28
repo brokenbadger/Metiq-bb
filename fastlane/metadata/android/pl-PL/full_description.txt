@@ -1,4 +1,4 @@
-Metiq odtwarza wysokiej jakości kolorowe szumy — biały, różowy, brązowy i szary — dudnienia binauralne oraz relaksujące dźwięki otoczenia, które pomagają się skupić, uczyć, medytować, zasnąć lub odciąć od świata kojącym szumem w tle.
+Metiq+bb odtwarza wysokiej jakości kolorowe szumy — biały, różowy, brązowy i szary — dudnienia binauralne oraz relaksujące dźwięki otoczenia, które pomagają się skupić, uczyć, medytować, zasnąć lub odciąć od świata kojącym szumem w tle.
 
 Otwierasz, dotykasz, słuchasz. To cała aplikacja.
 
@@ -28,6 +28,6 @@ Funkcje
 • Bez reklam. Bez śledzenia. Bez analityki. Bez zewnętrznych SDK.
 • Mały rozmiar, minimalne zużycie baterii.
 
-Niezależnie od tego, czy szukasz szumu do usypiania dziecka, spokojnego tła do nauki i koncentracji, odgłosów burzy i deszczu na relaks, czy stałych dźwięków do snu przez całą noc — Metiq stawia na prostotę.
+Niezależnie od tego, czy szukasz szumu do usypiania dziecka, spokojnego tła do nauki i koncentracji, odgłosów burzy i deszczu na relaks, czy stałych dźwięków do snu przez całą noc — Metiq+bb stawia na prostotę.
 
 Otwarte oprogramowanie na licencji GPL v3. Kod źródłowy na GitHubie: https://github.com/metiq-xyz/android-app

@@ -35,6 +35,7 @@
     <string name="binaural_ears">يسار %1$.0f Hz · يمين %2$.1f Hz</string>
     <string name="binaural_custom">مخصص</string>
     <string name="binaural_custom_label">نغمة ثنائية %1$.1f Hz</string>
+    <string name="dialog_ok">حسنًا</string>
 
     <!-- Mix presets -->
     <string name="mix_cabin">كوخ دافئ</string>
@@ -113,12 +114,12 @@
 
     <!-- Settings: support section -->
     <string name="settings_section_support">الدعم</string>
-    <string name="settings_rate_label">قيم BBaAN في %1$s</string>
-    <string name="settings_donate_description">BBaAN مجاني إلى الأبد. تبرع صغير يحافظ على هذا الحال.</string>
-    <string name="settings_donate_label">ادعم BBaAN</string>
+    <string name="settings_rate_label">قيم Metiq+bb في %1$s</string>
+    <string name="settings_donate_description">Metiq+bb مجاني إلى الأبد. تبرع صغير يحافظ على هذا الحال.</string>
+    <string name="settings_donate_label">ادعم Metiq+bb</string>
 
     <!-- Rate prompt (swipeable note) -->
-    <string name="rate_prompt_title">تستمتع بـ BBaAN؟</string>
+    <string name="rate_prompt_title">تستمتع بـ Metiq+bb؟</string>
     <string name="rate_prompt_message">قيمنا على %1$s أو تبرع لنا ليبقى مجاني</string>
     <string name="rate_prompt_cta">تقييم</string>
     <string name="rate_prompt_feedback_cta">التعليقات</string>
@@ -134,7 +135,7 @@
 
     <!-- Licenses screen -->
     <string name="licenses_title">تراخيص مفتوحة المصدر</string>
-    <string name="licenses_intro">يعتمد تطبيق BBaAN على أعمال الآخرين. وترد تراخيصهم فيما يلي.</string>
+    <string name="licenses_intro">يعتمد تطبيق Metiq+bb على أعمال الآخرين. وترد تراخيصهم فيما يلي.</string>
 
     <!-- Home: mix builder -->
     <string name="mix_panel_empty_title">مزيجك يبدأ من هنا</string>

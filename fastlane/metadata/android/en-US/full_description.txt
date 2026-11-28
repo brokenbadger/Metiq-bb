@@ -1,4 +1,4 @@
-Metiq plays high-quality colored noise — white, pink, brown and grey — binaural beats, and relaxing ambient sounds to help you focus, study, meditate, fall asleep, or block out the world with soothing background noise.
+Metiq+bb plays high-quality colored noise — white, pink, brown and grey — binaural beats, and relaxing ambient sounds to help you focus, study, meditate, fall asleep, or block out the world with soothing background noise.
 
 Open it, tap, listen. That's the whole app.
 
@@ -28,6 +28,6 @@ Features
 • No ads. No tracking. No analytics. No third-party SDKs.
 • Tiny footprint, minimal battery use.
 
-Whether you want a sound machine to help a baby sleep, calm background noise for studying or concentration, storm and rain sounds to relax and unwind, or steady sleep sounds through the night — Metiq keeps it simple.
+Whether you want a sound machine to help a baby sleep, calm background noise for studying or concentration, storm and rain sounds to relax and unwind, or steady sleep sounds through the night — Metiq+bb keeps it simple.
 
 Open source under GPL v3. Source code on GitHub: https://github.com/metiq-xyz/android-app

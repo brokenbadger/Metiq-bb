@@ -10,8 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,7 +62,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -104,6 +107,28 @@ private val ORB_RING_WIDTH: Dp = 1.5.dp
 private val ORB_BORDER_WIDTH: Dp = 1.dp
 private const val ACTIVATE_ANIM_MS = 250
 private const val MIN_VALUE_LUMINANCE_GAP = 0.15f
+private const val TINY_SCREEN_PX = 480f
+
+internal data class SliderSizes(val touch: Dp, val thumb: Dp, val track: Dp)
+
+@Composable
+internal fun isTinyScreen(): Boolean {
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current.density
+    val shortPx = minOf(configuration.screenWidthDp, configuration.screenHeightDp) * density
+    return shortPx <= TINY_SCREEN_PX
+}
+
+@Composable
+internal fun sliderSizes(phoneThumb: Dp, phoneTrack: Dp): SliderSizes {
+    return if (isTinyScreen()) {
+        // The F20 Pro is 320 px square at a very low density, so phone-sized
+        // dp thumbs shrink to a few pixels. These sizes stay finger-sized there.
+        SliderSizes(touch = 88.dp, thumb = 56.dp, track = 12.dp)
+    } else {
+        SliderSizes(touch = phoneThumb, thumb = phoneThumb, track = phoneTrack)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,13 +147,12 @@ internal fun SoundSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        // Keep tall sheets below the status bar: otherwise M3 shrinks the top inset padding as the
-        // sheet is dragged, the sheet height changes every frame and it jitters on swipe-to-dismiss.
         modifier = Modifier.statusBarsPadding(),
         sheetState = sheetState,
+        sheetGesturesEnabled = false,
         containerColor = tokens.foreground,
         scrimColor = tokens.scrim.copy(alpha = 0.6f),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = tokens.textPrimary.copy(alpha = 0.8f)) },
+        dragHandle = null,
     ) {
         Row(
             modifier = Modifier
@@ -152,11 +176,13 @@ internal fun SoundSheet(
                 }
             }
             Spacer(Modifier.width(16.dp))
+            val closeSize = if (isTinyScreen()) 64.dp else 48.dp
+            val closeCorner = if (isTinyScreen()) 16.dp else 14.dp
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.5.dp, tokens.subtleFill, RoundedCornerShape(12.dp))
+                    .size(closeSize)
+                    .clip(RoundedCornerShape(closeCorner))
+                    .border(1.5.dp, tokens.subtleFill, RoundedCornerShape(closeCorner))
                     .clickable {
                         scope.launch { sheetState.hide() }.invokeOnCompletion {
                             if (!sheetState.isVisible) onDismiss()
@@ -168,7 +194,7 @@ internal fun SoundSheet(
                     imageVector = Icons.Outlined.Close,
                     contentDescription = stringResource(R.string.sheet_close_cd),
                     tint = tokens.textPrimary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(if (isTinyScreen()) 32.dp else 24.dp),
                 )
             }
         }
@@ -460,39 +486,27 @@ private fun LevelSlider(
         label = "sliderThumbScale",
     )
     val lastLevel = remember { mutableFloatStateOf(level ?: 0f) }
+    val sizes = sliderSizes(SLIDER_THUMB_SIZE, SLIDER_TRACK_HEIGHT)
+    val onLevelChanged by rememberUpdatedState(onLevel)
+    val onLevelDone by rememberUpdatedState(onLevelSettled)
 
     SideEffect { if (level != null) lastLevel.floatValue = level }
 
     Canvas(
         modifier = modifier
-            .height(SLIDER_THUMB_SIZE)
+            .height(sizes.touch)
             .semantics {
                 contentDescription = label
-                if (level != null) {
-                    progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f)
-                    setProgress { target ->
-                        onLevel(target.coerceIn(0f, 1f))
-                        onLevelSettled()
-                        true
-                    }
+                progressBarRangeInfo = ProgressBarRangeInfo(level ?: 0f, 0f..1f)
+                setProgress { target ->
+                    onLevelChanged(target.coerceIn(0f, 1f))
+                    onLevelDone()
+                    true
                 }
             }
-            .pointerInput(active, rtl) {
-                if (!active) return@pointerInput
-                detectTapGestures { offset ->
-                    onLevel(levelAt(offset.x, size.width.toFloat(), SLIDER_THUMB_SIZE.toPx() / 2f, rtl))
-                    onLevelSettled()
-                }
-            }
-            .pointerInput(active, rtl) {
-                if (!active) return@pointerInput
-                detectHorizontalDragGestures(onDragEnd = onLevelSettled) { change, _ ->
-                    change.consume()
-                    onLevel(levelAt(change.position.x, size.width.toFloat(), SLIDER_THUMB_SIZE.toPx() / 2f, rtl))
-                }
-            },
+            .sliderAfterLongPress(rtl, sizes.thumb, onLevelChanged, onLevelDone),
     ) {
-        val trackH = SLIDER_TRACK_HEIGHT.toPx()
+        val trackH = sizes.track.toPx()
         val cy = size.height / 2f
         val corner = CornerRadius(trackH / 2f, trackH / 2f)
         drawRoundRect(
@@ -503,7 +517,7 @@ private fun LevelSlider(
         )
         if (fillAlpha <= 0f && thumbScale <= 0f) return@Canvas
         val shown = level ?: lastLevel.floatValue
-        val r = SLIDER_THUMB_SIZE.toPx() / 2f
+        val r = sizes.thumb.toPx() / 2f
         val ltrX = r + shown * (size.width - 2f * r)
         val cx = if (rtl) size.width - ltrX else ltrX
         drawRoundRect(
@@ -533,36 +547,25 @@ internal fun FractionSlider(
     val tokens = LocalMetiqColors.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val fraction = value.coerceIn(0f, 1f)
+    val sizes = sliderSizes(SLIDER_THUMB_SIZE, SLIDER_TRACK_HEIGHT)
+    val onValueChanged by rememberUpdatedState(onValue)
+    val onValueDone by rememberUpdatedState(onValueSettled)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(SLIDER_THUMB_SIZE)
+            .height(sizes.touch)
             .semantics {
                 contentDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
                 setProgress { target ->
-                    onValue(target.coerceIn(0f, 1f))
-                    onValueSettled()
+                    onValueChanged(target.coerceIn(0f, 1f))
+                    onValueDone()
                     true
                 }
             }
-            .pointerInput(rtl) {
-                detectTapGestures { offset ->
-                    onValue(levelAt(offset.x, size.width.toFloat(), SLIDER_THUMB_SIZE.toPx() / 2f, rtl))
-                    onValueSettled()
-                }
-            }
-            .pointerInput(rtl) {
-                detectHorizontalDragGestures(
-                    onDragEnd = onValueSettled,
-                    onDragCancel = onValueSettled,
-                ) { change, _ ->
-                    change.consume()
-                    onValue(levelAt(change.position.x, size.width.toFloat(), SLIDER_THUMB_SIZE.toPx() / 2f, rtl))
-                }
-            },
+            .sliderAfterLongPress(rtl, sizes.thumb, onValueChanged, onValueDone),
     ) {
-        val trackH = SLIDER_TRACK_HEIGHT.toPx()
+        val trackH = sizes.track.toPx()
         val cy = size.height / 2f
         val corner = CornerRadius(trackH / 2f, trackH / 2f)
         drawRoundRect(
@@ -571,7 +574,7 @@ internal fun FractionSlider(
             size = Size(size.width, trackH),
             cornerRadius = corner,
         )
-        val r = SLIDER_THUMB_SIZE.toPx() / 2f
+        val r = sizes.thumb.toPx() / 2f
         val ltrX = r + fraction * (size.width - 2f * r)
         val cx = if (rtl) size.width - ltrX else ltrX
         drawRoundRect(
@@ -583,6 +586,30 @@ internal fun FractionSlider(
         val thumbRadius = r - SLIDER_THUMB_BORDER.toPx()
         if (thumbRadius > 0f) {
             drawCircle(color = thumbColor, radius = thumbRadius, center = Offset(cx, cy))
+        }
+    }
+}
+
+@Composable
+private fun Modifier.sliderAfterLongPress(
+    rtl: Boolean,
+    thumb: Dp,
+    onLevel: (Float) -> Unit,
+    onSettled: () -> Unit,
+): Modifier {
+    val haptic = LocalHapticFeedback.current
+    val levelChanged by rememberUpdatedState(onLevel)
+    val settled by rememberUpdatedState(onSettled)
+    return pointerInput(rtl, thumb) {
+        detectDragGesturesAfterLongPress(
+            onDragStart = { offset ->
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                levelChanged(levelAt(offset.x, size.width.toFloat(), thumb.toPx() / 2f, rtl))
+            },
+            onDragEnd = settled,
+            onDragCancel = settled,
+        ) { change, _ ->
+            levelChanged(levelAt(change.position.x, size.width.toFloat(), thumb.toPx() / 2f, rtl))
         }
     }
 }

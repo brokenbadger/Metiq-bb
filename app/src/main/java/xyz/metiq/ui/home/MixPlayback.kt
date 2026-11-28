@@ -25,6 +25,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import xyz.metiq.R
 import xyz.metiq.audio.AudioEngine
 import xyz.metiq.audio.BINAURAL_DEFAULT_BEAT_HZ
+import xyz.metiq.audio.BINAURAL_DEFAULT_CARRIER_HZ
 import xyz.metiq.audio.BINAURAL_ID
 import xyz.metiq.audio.PlaybackService
 import kotlin.math.abs
@@ -48,8 +49,16 @@ internal class MixPlayback {
         private set
     var beatHz by mutableFloatStateOf(BINAURAL_DEFAULT_BEAT_HZ)
         private set
+    var customCarrierHz by mutableFloatStateOf(BINAURAL_DEFAULT_CARRIER_HZ)
+        private set
+    var customBeatHz by mutableFloatStateOf(BINAURAL_DEFAULT_BEAT_HZ)
+        private set
 
     fun toggle(id: String) {
+        if (id in BINAURAL_BAND_IDS && id in levels && !isFullPreset(id)) {
+            add(id, levels[id] ?: binauralDefaultVolume)
+            return
+        }
         if (id in levels) {
             remove(id)
         } else {
@@ -65,29 +74,30 @@ internal class MixPlayback {
     internal fun seedTuning(carrier: Float, beat: Float) {
         carrierHz = clampCarrierHz(carrier)
         beatHz = clampBeatHz(beat)
+        customCarrierHz = carrierHz
+        customBeatHz = beatHz
     }
 
     fun setCarrier(hz: Float) {
         carrierHz = clampCarrierHz(hz)
-        if (binauralOn()) binder?.engine?.setBinaural(carrierHz, beatHz)
+        storeCustomFromLive()
+        if (!binauralOn()) return
+        binder?.engine?.setBinaural(carrierHz, beatHz)
+        leavePresetIfCustomized()
     }
 
     fun setBeat(hz: Float) {
         beatHz = clampBeatHz(hz)
+        storeCustomFromLive()
         if (!binauralOn()) return
         binder?.engine?.setBinaural(carrierHz, beatHz)
-        val current = binauralKey()
-        val currentBand = BINAURAL_BANDS.firstOrNull { it.id == current }
-        val stayed = currentBand != null && abs(currentBand.beatHz - beatHz) <= BINAURAL_BEAT_SNAP_HZ
-        if (!stayed) {
-            moveBinauralKey(BINAURAL_CUSTOM_ID)
-            onBinauralBand(null)
-        }
+        leavePresetIfCustomized()
     }
 
     fun settleTuning() {
         val nearest = BINAURAL_BANDS.minBy { abs(it.beatHz - beatHz) }
-        if (abs(nearest.beatHz - beatHz) <= BINAURAL_BEAT_SNAP_HZ) {
+        val carrierIsPreset = abs(carrierHz - BINAURAL_DEFAULT_CARRIER_HZ) < 0.5f
+        if (carrierIsPreset && abs(nearest.beatHz - beatHz) <= BINAURAL_BEAT_SNAP_HZ) {
             beatHz = nearest.beatHz
             if (binauralOn()) {
                 binder?.engine?.setBinaural(carrierHz, beatHz)
@@ -98,6 +108,7 @@ internal class MixPlayback {
             moveBinauralKey(BINAURAL_CUSTOM_ID)
             onBinauralBand(null)
         }
+        storeCustomFromLive()
         onBinauralTuning(carrierHz, beatHz)
     }
 
@@ -113,9 +124,13 @@ internal class MixPlayback {
     }
 
     fun setLevel(id: String, level: Float) {
-        if (id !in levels) return
-        levels[id] = level
-        binder?.engine?.setLayerVolume(engineId(id), level)
+        val clamped = level.coerceIn(0f, 1f)
+        if (id !in levels) {
+            if (clamped > 0f) add(id, clamped)
+            return
+        }
+        levels[id] = clamped
+        binder?.engine?.setLayerVolume(engineId(id), clamped)
     }
 
     fun settleLevel(id: String) {
@@ -166,8 +181,7 @@ internal class MixPlayback {
             in NOISE_IDS -> engine.startLayer(id, "audio/noise/$id.ogg", level, warmthEligible = true)
             in AMBIENT_IDS -> engine.startLayer(id, "audio/ambient/$id.ogg", level)
             in BINAURAL_BAND_IDS -> {
-                val band = BINAURAL_BANDS.first { it.id == id }
-                beatHz = band.beatHz
+                applyBandPreset(id)
                 engine.setBinaural(carrierHz, beatHz)
                 retuneOrStart(engine, level)
                 onBinauralBand(id)
@@ -175,6 +189,8 @@ internal class MixPlayback {
             }
 
             BINAURAL_CUSTOM_ID -> {
+                carrierHz = customCarrierHz
+                beatHz = customBeatHz
                 engine.setBinaural(carrierHz, beatHz)
                 retuneOrStart(engine, level)
                 onBinauralBand(null)
@@ -252,6 +268,32 @@ internal class MixPlayback {
 
     private fun engineId(id: String): String = if (isBinauralKey(id)) BINAURAL_ID else id
 
+    private fun storeCustomFromLive() {
+        customCarrierHz = carrierHz
+        customBeatHz = beatHz
+    }
+
+    /** A highlighted band is the real preset only at the default carrier and that band's beat. */
+    private fun isFullPreset(id: String): Boolean {
+        val band = BINAURAL_BANDS.firstOrNull { it.id == id } ?: return false
+        return abs(carrierHz - BINAURAL_DEFAULT_CARRIER_HZ) < 0.5f &&
+            abs(beatHz - band.beatHz) <= BINAURAL_BEAT_SNAP_HZ
+    }
+
+    private fun applyBandPreset(id: String) {
+        val band = BINAURAL_BANDS.first { it.id == id }
+        carrierHz = BINAURAL_DEFAULT_CARRIER_HZ
+        beatHz = band.beatHz
+    }
+
+    private fun leavePresetIfCustomized() {
+        val bandId = binauralKey()
+        if (bandId in BINAURAL_BAND_IDS && bandId != null && isFullPreset(bandId)) return
+        if (!binauralOn()) return
+        moveBinauralKey(BINAURAL_CUSTOM_ID)
+        onBinauralBand(null)
+    }
+
     private fun binauralOn(): Boolean = binauralKey() != null
 
     private fun binauralKey(): String? = levels.keys.firstOrNull { isBinauralKey(it) }
@@ -282,10 +324,12 @@ internal class MixPlayback {
                 hz != null -> {
                     carrierHz = hz.first
                     beatHz = hz.second
+                    customCarrierHz = carrierHz
+                    customBeatHz = beatHz
                     binaural = BINAURAL_CUSTOM_ID to level.coerceIn(0f, 1f)
                 }
                 id in BINAURAL_BAND_IDS -> {
-                    beatHz = BINAURAL_BANDS.first { it.id == id }.beatHz
+                    applyBandPreset(id)
                     binaural = id to level.coerceIn(0f, 1f)
                 }
                 id in NOISE_IDS || id in AMBIENT_IDS -> out[id] = level.coerceIn(0f, 1f)
