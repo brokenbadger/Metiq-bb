@@ -109,9 +109,13 @@ private fun decodeCustomMixes(encoded: String): List<CustomMix> =
         if (sep <= 0) return@mapNotNull null
         val name = line.substring(0, sep).trim()
         val layers = line.substring(sep + 1).split(',').mapNotNull { entry ->
-            val id = entry.substringBefore(':').takeIf { it.isNotBlank() }
+            // Volume is the field after the last colon. A custom binaural is stored as
+            // hz:carrier:beat, so the id itself contains colons.
+            val colon = entry.lastIndexOf(':')
+            if (colon <= 0) return@mapNotNull null
+            val id = entry.substring(0, colon).takeIf { it.isNotBlank() }
                 ?.let { LEGACY_LAYER_IDS[it] ?: it }
-            val vol = entry.substringAfter(':', "").toFloatOrNull()
+            val vol = entry.substring(colon + 1).toFloatOrNull()
             if (id != null && vol != null && vol > 0f) id to vol.coerceIn(0f, 1f) else null
         }.toMap()
         if (name.isNotEmpty() && layers.isNotEmpty()) CustomMix(name, layers) else null

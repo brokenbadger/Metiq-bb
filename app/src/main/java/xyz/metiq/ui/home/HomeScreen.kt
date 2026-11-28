@@ -111,6 +111,7 @@ fun HomeScreen(
         )
     }
     var showMixSheet by remember { mutableStateOf(false) }
+    var showQuickMixes by remember { mutableStateOf(false) }
     var showSaveMixDialog by remember { mutableStateOf(false) }
     var pendingMixDelete by remember { mutableStateOf<CustomMix?>(null) }
     var showTimerSheet by remember { mutableStateOf(false) }
@@ -198,7 +199,6 @@ fun HomeScreen(
                     .padding(padding),
             ) {
                 HomeCard(
-                    quickMixes = quickMixes,
                     mixTitle = mixTitle,
                     onOpenSettings = { showSettings = true },
                     onSelectCategory = { openCategory = it },
@@ -207,13 +207,7 @@ fun HomeScreen(
                     particlesOn = particlesOn,
                     playing = playback.playing,
                     onPlayPause = playback::togglePlayPause,
-                    onQuickMix = { index ->
-                        // Tapping the mix that's already on stops it, like the old chips did.
-                        if (index in activeQuickMixes) playback.clear() else playback.applyMix(quickMixLayers[index])
-                    },
-                    activeQuickMixes = activeQuickMixes,
-                    customMixCount = settings.customMixes.size,
-                    onDeleteQuickMix = { pendingMixDelete = settings.customMixes[it] },
+                    onOpenQuickMixes = { showQuickMixes = true },
                     saveEnabled = saveEnabled,
                     onSaveMix = { showSaveMixDialog = true },
                     onOpenMix = { showMixSheet = true },
@@ -245,6 +239,19 @@ fun HomeScreen(
                 state = timer,
                 presetsSeconds = settings.timerPresetsSeconds,
                 onDismiss = { showTimerSheet = false },
+            )
+        }
+        if (showQuickMixes) {
+            QuickMixesSheet(
+                names = quickMixes,
+                active = activeQuickMixes,
+                deletableCount = settings.customMixes.size,
+                onSelect = { index ->
+                    if (index in activeQuickMixes) playback.clear() else playback.applyMix(quickMixLayers[index])
+                    showQuickMixes = false
+                },
+                onDelete = { pendingMixDelete = settings.customMixes[it] },
+                onDismiss = { showQuickMixes = false },
             )
         }
         if (showMixSheet && !mixEmpty) {
@@ -318,7 +325,6 @@ fun HomeScreen(
 
 @Composable
 private fun HomeCard(
-    quickMixes: List<String>,
     mixTitle: String?,
     onOpenSettings: () -> Unit,
     onSelectCategory: (SoundCategory) -> Unit,
@@ -327,10 +333,7 @@ private fun HomeCard(
     particlesOn: Boolean,
     playing: Boolean,
     onPlayPause: () -> Unit,
-    onQuickMix: (Int) -> Unit,
-    activeQuickMixes: Set<Int>,
-    customMixCount: Int,
-    onDeleteQuickMix: (Int) -> Unit,
+    onOpenQuickMixes: () -> Unit,
     saveEnabled: Boolean,
     onSaveMix: () -> Unit,
     onOpenMix: () -> Unit,
@@ -367,7 +370,6 @@ private fun HomeCard(
             )
         }
         MixPanel(
-            quickMixes = quickMixes,
             mixTitle = mixTitle,
             soundNames = mixSoundNames(levels, beatHz),
             playing = playing,
@@ -375,10 +377,7 @@ private fun HomeCard(
             onPlayPause = onPlayPause,
             onSaveMix = onSaveMix,
             onOpenMix = onOpenMix,
-            onQuickMix = onQuickMix,
-            activeQuickMixes = activeQuickMixes,
-            deletableQuickMixes = customMixCount,
-            onDeleteQuickMix = onDeleteQuickMix,
+            onOpenQuickMixes = onOpenQuickMixes,
             modifier = Modifier.padding(start = CARD_INSET, end = CARD_INSET, bottom = CARD_INSET),
         )
     }

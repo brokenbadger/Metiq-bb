@@ -13,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -61,13 +59,11 @@ import xyz.metiq.ui.theme.LocalMetiqColors
 private val PANEL_PADDING: Dp = 16.dp
 private val PLAY_BUTTON_SIZE: Dp = 42.dp
 private val ACTION_HEIGHT: Dp = 36.dp
-private val CHIP_HEIGHT: Dp = 32.dp
 private const val MARQUEE_PAUSE_MS = 2000
 private val WAVE_BAR_IDLE = floatArrayOf(0.5f, 1f, 0.5f)
 
 @Composable
 internal fun MixPanel(
-    quickMixes: List<String>,
     mixTitle: String?,
     soundNames: List<String>,
     playing: Boolean,
@@ -75,10 +71,7 @@ internal fun MixPanel(
     onPlayPause: () -> Unit,
     onSaveMix: () -> Unit,
     onOpenMix: () -> Unit,
-    onQuickMix: (Int) -> Unit,
-    activeQuickMixes: Set<Int>,
-    deletableQuickMixes: Int,
-    onDeleteQuickMix: (Int) -> Unit,
+    onOpenQuickMixes: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalMetiqColors.current
@@ -130,30 +123,63 @@ internal fun MixPanel(
             color = tokens.divider,
             modifier = Modifier.padding(vertical = PANEL_PADDING),
         )
-        Text(
-            text = stringResource(R.string.mix_panel_quick_mixes),
-            color = tokens.textSecondary,
-            style = TextStyle(fontFamily = Inter, fontSize = 15.sp),
+        QuickMixesButton(
+            onClick = onOpenQuickMixes,
             modifier = Modifier.padding(horizontal = PANEL_PADDING),
         )
-        Spacer(Modifier.height(12.dp))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = PANEL_PADDING),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(quickMixes.size) { index ->
-                QuickMixChip(
-                    label = quickMixes[index],
-                    active = index in activeQuickMixes,
-                    onClick = { onQuickMix(index) },
-                    onDelete = if (index < deletableQuickMixes) {
-                        { onDeleteQuickMix(index) }
-                    } else {
-                        null
-                    },
-                )
-            }
+    }
+}
+
+@Composable
+internal fun QuickMixesSheet(
+    names: List<String>,
+    active: Set<Int>,
+    deletableCount: Int,
+    onSelect: (Int) -> Unit,
+    onDelete: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SoundSheet(
+        title = stringResource(R.string.mix_panel_quick_mixes),
+        subtitle = null,
+        onDismiss = onDismiss,
+    ) {
+        names.forEachIndexed { index, name ->
+            QuickMixRow(
+                label = name,
+                active = index in active,
+                onClick = { onSelect(index) },
+                onDelete = if (index < deletableCount) {
+                    { onDelete(index) }
+                } else {
+                    null
+                },
+            )
         }
+    }
+}
+
+@Composable
+private fun QuickMixesButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalMetiqColors.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(if (isTinyScreen()) 56.dp else ACTION_HEIGHT)
+            .clip(RoundedCornerShape(100.dp))
+            .background(tokens.subtleFill)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.mix_panel_quick_mixes),
+            color = tokens.textPrimary,
+            style = TextStyle(fontFamily = Inter, fontSize = 16.sp, fontWeight = FontWeight.Medium),
+        )
     }
 }
 
@@ -278,7 +304,7 @@ private fun SaveMixAction(
 }
 
 @Composable
-private fun QuickMixChip(
+private fun QuickMixRow(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
@@ -298,27 +324,31 @@ private fun QuickMixChip(
 
     Row(
         modifier = Modifier
-            .height(CHIP_HEIGHT)
-            .clip(RoundedCornerShape(100.dp))
+            .fillMaxWidth()
+            .height(if (isTinyScreen()) 56.dp else 48.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(container)
             .clickable(onClick = onClick)
-            .padding(start = 14.dp, end = if (onDelete != null) 8.dp else 14.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = label,
             color = content,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
             style = TextStyle(fontFamily = Inter, fontSize = 16.sp),
         )
         if (onDelete != null) {
+            val deleteSize = if (isTinyScreen()) 32.dp else 20.dp
             Icon(
                 imageVector = Icons.Outlined.Delete,
                 contentDescription = stringResource(R.string.mix_delete_confirm),
                 tint = content.copy(alpha = tokens.accentIconAlpha),
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(deleteSize)
                     .clip(CircleShape)
                     .clickable(onClick = onDelete)
                     .padding(1.dp),

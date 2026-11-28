@@ -1,0 +1,2 @@
+• Quick mixes open from a button as a vertical list
+• A saved mix keeps its binaural tone, including the carrier, beat, and level
